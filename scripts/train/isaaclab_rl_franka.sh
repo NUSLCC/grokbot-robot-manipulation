@@ -19,6 +19,19 @@ gpu_monitor_start "$LOG/gpu_train.csv"
 "$RUN" cli train --rl_library "$RL_LIB" --task "$TASK" --num_envs "$NUM_ENVS" --max_iterations "$MAX_ITERS" \
   --seed "$SEED" ${EXTRA[@]+"${EXTRA[@]}"} $ISAACLAB_HEADLESS_FLAGS 2>&1 | tee "$LOG/train.log"
 echo "Peak GPU memory (train): $(gpu_monitor_stop) MiB"
+# Try to locate the latest rsl_rl run directory for this TASK under the Isaac Lab logs and surface it.
+CKDIR=""
+if [ -n "${ISAACLAB_PATH:-}" ] && [ -d "$ISAACLAB_PATH/logs/$RL_LIB" ]; then
+  root="$ISAACLAB_PATH/logs/$RL_LIB"
+  # Prefer the task subfolder when it exists; otherwise fall back to the whole rsl_rl tree.
+  for d in "$root/$TASK" "$root"; do
+    [ -d "$d" ] || continue
+    # Newest directory by mtime among immediate children (Hydra timestamp folders). If none, keep empty.
+    cand="$(find "$d" -mindepth 1 -maxdepth 1 -type d -printf '%T@ %p\n' 2>/dev/null | sort -nr | sed -n '1s/^[^ ]* //p')"
+    if [ -n "$cand" ]; then CKDIR="$cand"; break; fi
+  done
+fi
+[ -n "$CKDIR" ] && ok "Checkpoints: $CKDIR"
 if [ "$PLAY" = 1 ]; then
   PARGS=(--rl_library "$RL_LIB" --task "$TASK" --num_envs 32); [ "$VIDEO" = 1 ] && PARGS+=(--video)
   log "Playing latest checkpoint (Isaac Lab picks the latest run under its logs/ dir by default)"

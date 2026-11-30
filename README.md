@@ -8,8 +8,8 @@ The hardware profile is auto-selected from the GPU name (`PROFILE=...` to overri
 
 | Machine | Profile | OS / driver | GPU | Notes |
 |---|---|---|---|---|
-| lcc-TRX40 | `dual3090` | native Ubuntu 22.04, driver 595 | 2× RTX 3090 24 GB (sm_86) | Faulty RAM (memtester bit flips, Nov 2026): results are not trustworthy until the RAM is fixed and the runs are repeated |
-| lcc-4090 | `rtx4090` | native Ubuntu 22.04, driver 595 | RTX 4090 24 GB (sm_89) | Isaac Lab 3.0 upgraded and validated, Nov 4, 2026 |
+| lcc-TRX40 (retired) | `dual3090` | native Ubuntu 22.04, driver 595 | 2× RTX 3090 24 GB (sm_86) | Retired; historical results kept for reference. Caveat: faulty RAM (memtester bit flips, Nov 2026) — numbers are not trustworthy. |
+| lcc-4090 | `rtx4090` | native Ubuntu 24.04, driver 595 | RTX 4090 24 GB (sm_89) | Isaac Lab 3.0 upgraded and validated, Nov 4, 2026 |
 
 ## Validation status
 
@@ -18,7 +18,7 @@ Full write-up: [docs/VALIDATION.md](docs/VALIDATION.md). Docs site: `mkdocs buil
 | Machine | Quick run (`QUICK=1`) | Full-length run |
 |---|---|---|
 | lcc-TRX40 (`dual3090`) | **14/14 PASS** (Oct 31 – Nov 1, 2026) | **10/10 PASS** (Nov 1, 2026; Mimic via rerun after fix `5d1f64e`) |
-| lcc-4090 (`rtx4090`) | **14/14 PASS** (Nov 4, 2026) | **Done** (Nov 4, 2026) |
+| lcc-4090 (`rtx4090`) | **15/15 PASS** (Nov 4, 2026, incl. dexterous-hand baseline added in this PR) | **Done** (Nov 4, 2026) |
 
 lcc-TRX40 has faulty RAM (memtester bit flips, Nov 2026), so those results are not trustworthy until the RAM is fixed and the work is rerun.
 
@@ -28,6 +28,7 @@ lcc-4090 full-length highlights (Nov 4, 2026):
 - Mimic **86%** (43/50)
 - ManiSkill PushCube **100%**
 - Isaac Lift mean reward **23.5**
+- Dex-hand (Kuka+Allegro) baseline added: reorient (quick), lift (full)
 - Diffusion PushT **42%** (50 eval episodes)
 - ACT aloha **30%** (10 eval episodes)
 - π0.5 LIBERO **97.0%** (400 episodes)

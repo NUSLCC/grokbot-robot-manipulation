@@ -21,7 +21,19 @@ extract_metric() {
     isaac_rl)
       a="$(_num "$(_last "$log" 'Mean reward:? *[-+]?[0-9.eE+-]+')")"
       [ -n "$a" ] && m="mean reward $a"
-      b="$(_num "$(_last "$log" 'Learning iteration [0-9]+')")"; [ -n "$b" ] && m="${m:+$m, }iter $b" ;;
+      b="$(_num "$(_last "$log" 'Learning iteration [0-9]+')")"; [ -n "$b" ] && m="${m:+$m, }iter $b"
+      # rsl_rl trainer in Isaac Lab 3.0 prints "Computation: N steps/s (...)"
+      c="$(_num "$(_last "$log" 'Computation: *[0-9.]+ +steps/s')")"; [ -n "$c" ] && m="${m:+$m, }steps/s $c"
+      # Reorientation tasks commonly report "Consecutive successes: K" or "consecutive_success(es)=K"
+      d="$(_num "$(_last "$log" '(C|c)onsecutive(_| )success(es)?: *[0-9]+')")"; [ -n "$d" ] && m="${m:+$m, }cons succ $d"
+      # If the train script printed a checkpoint hint line, surface the path tail (keeps metric short but useful)
+      e="$(_last "$log" 'Checkpoints: [^ ]\S*')"
+      if [ -n "$e" ]; then
+        # keep just the final directory or file name to avoid an overly long metric cell
+        p="${e#Checkpoints: }"; base="${p%/}"; base="${base##*/}"
+        [ -n "$base" ] && m="${m:+$m, }ckpt $base"
+      fi
+      ;;
     isaac_mimic)
       # Isaac Lab release/3.0.0 scripts/imitation_learning/robomimic/play.py prints
       #   "Successful trials: K, out of N trials" and "Success rate: <fraction 0..1>"
