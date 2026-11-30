@@ -52,6 +52,7 @@ is_wsl && log "WSL2 note: Isaac Sim/Isaac Lab on WSL2 are not officially support
 if [ "$QUICK" = 1 ]; then
   Q_ISAAC=(SMOKE_TASKS=Isaac-Reach-Franka SMOKE_NUM_ENVS=32 SMOKE_ITERS=2)
   Q_RL=(TASK=Isaac-Reach-Franka NUM_ENVS=512 MAX_ITERS=30 PLAY=0)
+  Q_HAND=(TASK=Isaac-Reorient-KukaAllegro NUM_ENVS=512 MAX_ITERS=30 PLAY=1)
   Q_ACT=(STEPS=2000 EVAL_FREQ=2000 N_EVAL=5)
   Q_DP=(STEPS=2000 EVAL_FREQ=2000 N_EVAL=10 BATCH=32)
   Q_SMOL=(SUITES=libero_object N_EPISODES=1)
@@ -62,7 +63,8 @@ if [ "$QUICK" = 1 ]; then
   # Quote HORIZONS=... so commas are not array separators (shellcheck SC2054).
   Q_ANYH=(EPOCHS=2 STEPS_PER_EPOCH=8 BATCH=8 SAVE_EVERY=2 N_EPISODES=2 "HORIZONS=2,8,11")
 else
-  Q_ISAAC=(SMOKE_TASKS=Isaac-Reach-Franka); Q_RL=(PLAY=0); Q_ACT=(); Q_DP=(); Q_SMOL=(); Q_PI=(); Q_MS=(); Q_MIMIC=()
+  Q_ISAAC=(SMOKE_TASKS=Isaac-Reach-Franka); Q_RL=(PLAY=0); Q_HAND=(TASK=Isaac-Lift-KukaAllegro NUM_ENVS=1024 MAX_ITERS=1500 PLAY=1)
+  Q_ACT=(); Q_DP=(); Q_SMOL=(); Q_PI=(); Q_MS=(); Q_MIMIC=()
   # Full: paper Square recipe (300 epochs, seed 42). N=50 eps/horizon (paper tables use 300; override with N_EPISODES=300).
   Q_ANYH=(EPOCHS=300 STEPS_PER_EPOCH=250 BATCH=32 SEED=42 N_EPISODES=50 "HORIZONS=2,4,8,11,16,32")
 fi
@@ -80,6 +82,8 @@ add base_deps      install        ""               "bash $(q "$D/01_base_deps.sh
 add isaac_validate isaac_validate ""               "env SMOKE_PHYSICS=default $(q "${Q_ISAAC[@]}") bash $(q "$D/02_isaaclab_validate.sh")"
 add isaac_physx_smoke isaac_validate isaac_validate "env SMOKE_PHYSICS=isaacsim_physx $(q "${Q_ISAAC[@]}") bash $(q "$D/02_isaaclab_validate.sh")"
 add isaac_rl_franka isaac_rl      isaac_validate   "env $(q "${Q_RL[@]}") bash $(q "$D/train/isaaclab_rl_franka.sh")"
+# Dex hand baseline (Kuka + Allegro): reorient in QUICK; lift in full. Always plays after training.
+add isaac_rl_kukaallegro isaac_rl isaac_validate   "env $(q "${Q_HAND[@]}") bash $(q "$D/train/isaaclab_rl_franka.sh")"
 # MIMIC_STAGE (or STAGE) = all|annotate|generate|train|play picks the Mimic stage(s); play reuses the newest checkpoint.
 Q_MIMIC+=("STAGE=${MIMIC_STAGE:-${STAGE:-all}}")
 add isaac_mimic    isaac_mimic    isaac_validate   "env $(q "${Q_MIMIC[@]}") bash $(q "$D/train/isaaclab_mimic_stack.sh")"

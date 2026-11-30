@@ -64,7 +64,7 @@ for v in "MIMIC_STAGE=play" "STAGE=play"; do
   rm -rf "$TMP/runs"
   env RSP_DRY_RUN=1 RSP_DRY_RUN_TMP="$TMP" RUNS_DIR="$TMP/runs" RSP_FORCE_WSL=0 QUICK=1 RUN_MIMIC=1 ONLY_STEPS=isaac_mimic "$v" \
     bash "$K/scripts/run_wsl_headless.sh" > "$TMP/run.txt" 2>&1; rc=$?
-  L="$(ls "$TMP"/runs/*/06_isaac_mimic.log)"; S="$(ls "$TMP"/runs/*/SUMMARY.md)"
+  L="$(ls "$TMP"/runs/*/*_isaac_mimic.log)"; S="$(ls "$TMP"/runs/*/SUMMARY.md)"
   check "runner $v: exit 0"                 "$rc" 0
   check "runner $v: STAGE=play in command"  "$(grep -c '^\[dry-run\] cmd: env .*N_ROLLOUTS=5 STAGE=play bash .*isaaclab_mimic_stack.sh' "$L")" 1
   check "runner $v: metric in SUMMARY"      "$(grep -E '^\| isaac_mimic \|' "$S" | awk -F'|' '{gsub(/^ +| +$/,"",$6); print $6}')" "play success 40.0% (2/5 rollouts)"
@@ -72,7 +72,7 @@ done
 rm -rf "$TMP/runs"
 env RSP_DRY_RUN=1 RSP_DRY_RUN_TMP="$TMP" RUNS_DIR="$TMP/runs" RSP_FORCE_WSL=0 QUICK=1 RUN_MIMIC=1 ONLY_STEPS=isaac_mimic \
   bash "$K/scripts/run_wsl_headless.sh" > /dev/null 2>&1
-check "runner default: STAGE=all"           "$(grep -c 'STAGE=all bash' "$(ls "$TMP"/runs/*/06_isaac_mimic.log)")" 1
+check "runner default: STAGE=all"           "$(grep -c 'STAGE=all bash' "$(ls "$TMP"/runs/*/*_isaac_mimic.log)")" 1
 
 # --- the real mimic script, STAGE=play, against a fake Isaac Lab checkout + fake python (records its argv) ---
 IL="$TMP/IsaacLab"; echo 3.0.0 > "$IL/VERSION"; touch "$IL/isaaclab.sh"

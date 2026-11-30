@@ -1,0 +1,5 @@
+                       Learning iteration 29/30
+                       Computation: 45678 steps/s (collection: 0.432s, learning 0.178s)
+                       Mean reward: 0.38
+[ OK ] Checkpoints: /home/lcc/IsaacLab/logs/rsl_rl/Isaac-Reorient-KukaAllegro/20261105-120000
+Consecutive successes: 4
