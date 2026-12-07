@@ -79,7 +79,9 @@ eval_horizons() {
     [ -n "$h" ] || continue
     local jf="$EVAL_DIR/${tag}_h${h}.json"
     log "Eval $tag at h=$h ($N_EPISODES episodes) -> $jf"
-    (cd "$SRC" && "$PY" scripts/eval_robomimic.py --ckpt "$ckpt" --h "$h" --controller fixed \
+    # anyh_eval_robomimic.py disables robosuite numba before NutAssembly offscreen eval.
+    (cd "$SRC" && "$PY" "$RSP_KIT_DIR/scripts/lib/anyh_eval_robomimic.py" \
+      "$SRC/scripts/eval_robomimic.py" --ckpt "$ckpt" --h "$h" --controller fixed \
       --n_episodes "$N_EPISODES" --seed "$EVAL_SEED" --device "$DEVICE" --out "$jf")
     out_jsons+=("$jf")
   done

@@ -140,6 +140,10 @@ failure_hint() {
     echo "OpenGL/EGL problem: try MUJOCO_GL=osmesa (sudo apt install libosmesa6) - TROUBLESHOOTING.md"
   elif _hint_has 'Isaac Lab not (found|detected)'; then
     echo "Isaac Lab not found: export ISAACLAB_PATH=/path/to/IsaacLab (or SKIP_ISAAC=1)"
+  elif _hint_has 'argument of type .bool. is not iterable' && _hint_has 'merge_assets|find_elements'; then
+    echo "robosuite NutAssembly render hit the numba/offscreen bug (bool tag in merge_assets): git pull the kit (anyh_render_robomimic.py disables numba and resumes partial image_84.hdf5) and rerun ONLY_STEPS=anyh_install"
+  elif _hint_has 'this torch build has no kernels for sm_'; then
+    echo "AnyH torch wheel lacks this GPU's kernels (e.g. sm_89 on RTX 4090): git pull and rerun scripts/20_install_anyh.sh (forces torch from TORCH_CUDA=$TORCH_CUDA)"
   elif _hint_has 'Run scripts/(1[0-9]|20)_install'; then
     echo "framework not installed: run its scripts/NN_install_*.sh step first"
   elif [ "$rc" = 124 ]; then

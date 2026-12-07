@@ -63,7 +63,7 @@ jobs:
           shellcheck -S warning $(find scripts tests -type f -name '*.sh' -print) tests/fake-bin/nvidia-smi
 
       - name: Python helpers compile
-        run: python3 -m py_compile scripts/lib/maniskill_probe.py scripts/lib/maniskill_ppo_norender.py scripts/lib/anyh_report.py
+        run: python3 -m py_compile scripts/lib/maniskill_probe.py scripts/lib/maniskill_ppo_norender.py scripts/lib/anyh_report.py scripts/lib/anyh_render_robomimic.py scripts/lib/anyh_eval_robomimic.py
 
       - name: WSL / OS / GPU-profile detection tests
         run: bash tests/test_wsl_detect.sh

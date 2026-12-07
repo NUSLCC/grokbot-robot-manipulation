@@ -115,6 +115,12 @@ Notes:
   **N=50** episodes/horizon (set `N_EPISODES=300` for the paper protocol). Training five specialists is not part of
   the default step (`TRAIN_SPECIALIST=1 SPECIALIST_H=8` trains one fixed-menu baseline). Official code ships only
   Square (`configs/square.yaml`); project page: https://enderfga.cn/AnyH.
+* **AnyH Square render:** kit uses [`scripts/lib/anyh_render_robomimic.py`](../scripts/lib/anyh_render_robomimic.py)
+  (not upstream `render_robomimic.py`) so that (1) `robosuite.macros.ENABLE_NUMBA=False` before NutAssembly
+  offscreen playback — robosuite 1.4.1 notes numba+NutAssembly+offscreen is unsafe; on lcc-4090 the upstream
+  path died mid-dataset with `TypeError: argument of type 'bool' is not iterable` in `merge_assets` /
+  `find_elements` — and (2) a partial `image_84.hdf5` can be resumed instead of truncated. Torch is installed
+  explicitly from `$TORCH_CUDA` (`ANYH_TORCH=2.7.1`) so RTX 4090 sm_89 kernels are present.
 
 ## Quick run, dual RTX 3090
 
