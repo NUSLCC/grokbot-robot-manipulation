@@ -59,11 +59,12 @@ if [ "$QUICK" = 1 ]; then
   Q_MS=(TOTAL=500_000 NUM_ENVS=1024)
   Q_MIMIC=(N_GEN=20 GEN_ENVS=10 EPOCHS=20 N_ROLLOUTS=5)
   # AnyH smoke: tiny train + few episodes at a menu horizon and one off-menu (11).
-  Q_ANYH=(EPOCHS=2 STEPS_PER_EPOCH=8 BATCH=8 SAVE_EVERY=2 N_EPISODES=2 HORIZONS=2,8,11)
+  # Quote HORIZONS=... so commas are not array separators (shellcheck SC2054).
+  Q_ANYH=(EPOCHS=2 STEPS_PER_EPOCH=8 BATCH=8 SAVE_EVERY=2 N_EPISODES=2 "HORIZONS=2,8,11")
 else
   Q_ISAAC=(SMOKE_TASKS=Isaac-Reach-Franka); Q_RL=(PLAY=0); Q_ACT=(); Q_DP=(); Q_SMOL=(); Q_PI=(); Q_MS=(); Q_MIMIC=()
   # Full: paper Square recipe (300 epochs, seed 42). N=50 eps/horizon (paper tables use 300; override with N_EPISODES=300).
-  Q_ANYH=(EPOCHS=300 STEPS_PER_EPOCH=250 BATCH=32 SEED=42 N_EPISODES=50 HORIZONS=2,4,8,11,16,32)
+  Q_ANYH=(EPOCHS=300 STEPS_PER_EPOCH=250 BATCH=32 SEED=42 N_EPISODES=50 "HORIZONS=2,4,8,11,16,32")
 fi
 # Stronger LIBERO evals: LIBERO_SUITES / LIBERO_EPISODES override the suite(s) and episodes per task of both evals.
 [ "${LIBERO_SUITES:-}" = all ] && LIBERO_SUITES=libero_spatial,libero_object,libero_goal,libero_10
