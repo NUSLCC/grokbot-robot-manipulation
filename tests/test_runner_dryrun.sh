@@ -9,8 +9,8 @@ export PATH="$T/fake-bin:$PATH" FAKE_GPU_USED=4321
 mkdir -p "$TMP/eval_smolvla_libero_x"; echo '{"overall":{"pc_success":85.0}}' > "$TMP/eval_smolvla_libero_x/eval_info.json"
 nfail=0
 # Guard: the dry run replays tests/fixtures/<step>.log; a missing fixture silently turns every metric into n/a.
-for f in act_aloha base_deps diffusion_pusht isaac_mimic isaac_physx_smoke isaac_rl_franka isaac_validate lerobot_install \
-         maniskill_install maniskill_ppo openpi_install openpi_pi05_libero_eval smolvla_libero_eval system_check; do
+for f in act_aloha anyh_install anyh_square base_deps diffusion_pusht isaac_mimic isaac_physx_smoke isaac_rl_franka isaac_validate \
+         lerobot_install maniskill_install maniskill_ppo openpi_install openpi_pi05_libero_eval smolvla_libero_eval system_check; do
   if [ ! -s "$T/fixtures/$f.log" ]; then echo "FAIL - fixture missing: tests/fixtures/$f.log (is it git-ignored?)"; nfail=$((nfail+1)); fi
 done
 check() { if [ "$2" = "$3" ]; then echo "ok   - $1"; else echo "FAIL - $1: expected '$3', got '$2'"; nfail=$((nfail+1)); fi; }
@@ -32,11 +32,12 @@ check "openpi eval SKIP (dependency)" "$(row openpi_pi05_libero_eval)" SKIP
 check "maniskill_ppo SKIP via rc 77"  "$(row maniskill_ppo)" SKIP
 check "isaac_mimic optional SKIP"     "$(row isaac_mimic)" SKIP
 check "isaac_rl metric"               "$(met isaac_rl_franka)" "mean reward 0.57, iter 30"
+check "anyh_square metric"            "$(met anyh_square)" "square seed=42 epochs=2 commit=6c8be6a3eb0f: h2=50.0%[9.5-90.5] h8=100.0%[34.2-100.0] h11=50.0%[9.5-90.5] (n=2 eps)"
 check "peak GPU from sampler"         "$(grep -E '^\| system_check \|' "$S" | awk -F'|' '{gsub(/ /,"",$5); print $5}')" 4321
 check "Blackwell hint"                "$(grep -c 'no Blackwell (sm_120) kernels' "$S")" 1
 check "RAM hint for rc 137"           "$(grep -c 'killed for RAM' "$S")" 1
 check "console table printed"         "$(grep -c '^STEP  ' "$TMP/out.txt")" 1
-check "per-step logs written"         "$(find "$RUNS_DIR" -name '*.log' | grep -c .)" 13
+check "per-step logs written"         "$(find "$RUNS_DIR" -name '*.log' | grep -c .)" 15
 
 # All-pass run with SKIP_ISAAC=1 and maniskill no-render fixture
 rm -rf "$RUNS_DIR"
@@ -72,6 +73,7 @@ for st in act_aloha diffusion_pusht smolvla_libero_eval; do
 done
 check "native: openpi eval SKIP"          "$(met openpi_pi05_libero_eval)" "needs openpi_install (SKIPPED)"
 check "native: maniskill_ppo SKIP"        "$(met maniskill_ppo)" "needs maniskill_install (SKIPPED)"
+check "native: anyh_square SKIP"          "$(met anyh_square)" "needs anyh_install (SKIPPED)"
 check "native: isaac_rl SKIP"             "$(met isaac_rl_franka)" "needs isaac_validate (FAILED)"
 check "native: Newton mismatch hint"     "$(hint isaac_validate)" \
   "Newton version mismatch with Isaac Lab; see the Newton/Warp pins row in the step log for the fix command (rc=1)"
@@ -147,6 +149,13 @@ else grep -v '^ok' "$TMP/libs.txt"; echo "FAIL - tests/test_libero_strength.sh";
 
 if bash "$T/test_docs_links.sh" > "$TMP/docs.txt" 2>&1; then echo "ok   - tests/test_docs_links.sh ($(grep -c '^ok' "$TMP/docs.txt") checks)"
 else grep -v '^ok' "$TMP/docs.txt"; echo "FAIL - tests/test_docs_links.sh"; nfail=$((nfail+1)); fi
+
+# anyh_report.py: Wilson CI + METRIC line from upstream-shaped eval JSON
+mkdir -p "$TMP/anyhjs"
+python3 -c 'import json,sys; p=sys.argv[1]; json.dump({"ckpt":"x.pt","controller":"fixed","h":8,"latency":0,"success_rate":0.9,"episodes":[{"episode":i,"success":i<9} for i in range(10)]}, open(p,"w"))' "$TMP/anyhjs/h8.json"
+out="$(python3 "$K/scripts/lib/anyh_report.py" --task square --seed 42 --epochs 300 --commit 6c8be6a3eb0f --eval-json "$TMP/anyhjs/h8.json")"
+check "anyh_report success line" "$(grep -c 'AnyH h=8 success=0.900 n=10 successes=9' <<<"$out")" 1
+check "anyh_report METRIC line"  "$(grep -cE 'AnyH METRIC square seed=42 epochs=300 commit=6c8be6a3eb0f: h8=90\.0%\[[0-9.]+-[0-9.]+\] \(n=10 eps\)' <<<"$out")" 1
 
 echo; [ "$nfail" = 0 ] && echo "ALL PASS" || echo "$nfail FAILED"
 exit "$nfail"

@@ -1,6 +1,6 @@
 # Robot Manipulation Simulation Platform
 
-Headless kit to install, train and evaluate recent robot-manipulation methods (VLAs, imitation learning, RL) on one workstation, with Isaac Lab 3.0, LeRobot, openpi and ManiSkill.
+Headless kit to install, train and evaluate recent robot-manipulation methods (VLAs, imitation learning, RL) on one workstation, with Isaac Lab 3.0, LeRobot, openpi, ManiSkill and AnyH.
 
 ## Machines
 
@@ -17,8 +17,8 @@ Full write-up: [docs/VALIDATION.md](docs/VALIDATION.md). Docs site: `mkdocs buil
 
 | Machine | Quick run (`QUICK=1`) | Full-length run |
 |---|---|---|
-| lcc-TRX40 (`dual3090`) | **14/14 PASS** (Oct 31 – Nov 1, 2026) | **10/10 PASS** (Nov 1, 2026; Mimic via rerun after fix `5d1f64e`) |
-| lcc-4090 (`rtx4090`) | **14/14 PASS** (Nov 4, 2026) | **Done** (Nov 4, 2026) |
+| lcc-TRX40 (`dual3090`) | **14/14 PASS** (Oct 31 – Nov 1, 2026; before AnyH) | **10/10 PASS** (Nov 1, 2026; Mimic via rerun after fix `5d1f64e`) |
+| lcc-4090 (`rtx4090`) | **14/14 PASS** (Nov 4, 2026; before AnyH) | **Done** (Nov 4, 2026; before AnyH) |
 
 lcc-TRX40 has faulty RAM (memtester bit flips, Nov 2026), so those results are not trustworthy until the RAM is fixed and the work is rerun.
 
@@ -32,6 +32,7 @@ lcc-4090 full-length highlights (Nov 4, 2026):
 - ACT aloha **30%** (10 eval episodes)
 - π0.5 LIBERO **97.0%** (400 episodes)
 - SmolVLA LIBERO **83.0%** (400 episodes, re-plan every 10 steps, dedicated MuJoCo 3.3.2 env)
+- AnyH (arXiv 2612.04360) Square multi-horizon step added: compare to paper Table 2 (Ours h8≈.89); not yet measured on this machine
 
 Quick-mode success rates only check that each pipeline works; they are not policy scores.
 

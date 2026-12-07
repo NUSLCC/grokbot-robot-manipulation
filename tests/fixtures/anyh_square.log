@@ -1,0 +1,22 @@
+[rsp] AnyH Square  commit=6c8be6a  device=cuda:0  epochs=2  horizons=2,8,11  n_episodes=2  seed=42
+epoch    1  loss 0.4123  lr 1.00e-04  3s
+epoch    2  loss 0.3891  lr 1.00e-04  3s
+saved /home/u/robot-sim/checkpoints/anyh_square-dry/epoch_0002.pt
+[ OK ] Checkpoints: /home/u/robot-sim/checkpoints/anyh_square-dry (using /home/u/robot-sim/checkpoints/anyh_square-dry/epoch_0002.pt)
+AnyH upstream commit 6c8be6a3eb0fbab7e5ce68a844ef231d0f6cdb4a
+episode   0  success 1  stalls 0  h 2.0
+episode   1  success 0  stalls 0  h 2.0
+success rate 0.500 over 2 episodes
+episode   0  success 1  stalls 0  h 8.0
+episode   1  success 1  stalls 0  h 8.0
+success rate 1.000 over 2 episodes
+episode   0  success 1  stalls 0  h 11.0
+episode   1  success 0  stalls 0  h 11.0
+success rate 0.500 over 2 episodes
+AnyH h=2 success=0.500 n=2 successes=1 ci95=[0.095,0.905]
+AnyH h=8 success=1.000 n=2 successes=2 ci95=[0.342,1.000]
+AnyH h=11 success=0.500 n=2 successes=1 ci95=[0.095,0.905]
+AnyH METRIC square seed=42 epochs=2 commit=6c8be6a3eb0f: h2=50.0%[9.5-90.5] h8=100.0%[34.2-100.0] h11=50.0%[9.5-90.5] (n=2 eps)
+AnyH PAPER Table2 Square (arXiv 2612.04360, N=300, 3-seed mean±std): Ours h2=.403±.038 h4=.619±.032 h8=.892±.024 h16=.837±.022 h32=.820±.029; Spec h2=.017±.012 h4=.278±.034 h8=.846±.035 h16=.820±.032 h32=.423±.042
+Peak GPU memory: 4123 MiB
+[ OK ] AnyH Square done (commit=6c8be6a, ckpt=/home/u/robot-sim/checkpoints/anyh_square-dry/epoch_0002.pt, eval=/home/u/robot-sim/logs/anyh_eval_dry)
