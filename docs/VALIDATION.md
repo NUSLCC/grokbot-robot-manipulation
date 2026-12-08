@@ -120,7 +120,10 @@ Notes:
   offscreen playback — robosuite 1.4.1 notes numba+NutAssembly+offscreen is unsafe; on lcc-4090 the upstream
   path died mid-dataset with `TypeError: argument of type 'bool' is not iterable` in `merge_assets` /
   `find_elements` — and (2) a partial `image_84.hdf5` can be resumed instead of truncated. Torch is installed
-  explicitly from `$TORCH_CUDA` (`ANYH_TORCH=2.7.1`) so RTX 4090 sm_89 kernels are present.
+  from `$TORCH_CUDA` (`ANYH_TORCH=2.7.1`) when missing; the CUDA smoke
+  ([`anyh_cuda_check.py`](../scripts/lib/anyh_cuda_check.py)) accepts same-major lower-minor SASS (official
+  wheels often ship `sm_86` for Ada `sm_89`) or PTX `compute_*` ≤ capability, then runs a tiny matmul.
+  Torch is not reinstalled when the pinned CUDA build is already present.
 
 ## Quick run, dual RTX 3090
 

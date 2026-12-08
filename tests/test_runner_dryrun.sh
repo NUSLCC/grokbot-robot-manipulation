@@ -156,6 +156,12 @@ python3 -c 'import json,sys; p=sys.argv[1]; json.dump({"ckpt":"x.pt","controller
 out="$(python3 "$K/scripts/lib/anyh_report.py" --task square --seed 42 --epochs 300 --commit 6c8be6a3eb0f --eval-json "$TMP/anyhjs/h8.json")"
 check "anyh_report success line" "$(grep -c 'AnyH h=8 success=0.900 n=10 successes=9' <<<"$out")" 1
 check "anyh_report METRIC line"  "$(grep -cE 'AnyH METRIC square seed=42 epochs=300 commit=6c8be6a3eb0f: h8=90\.0%\[[0-9.]+-[0-9.]+\] \(n=10 eps\)' <<<"$out")" 1
+# anyh_cuda_check.py: Ada sm_89 accepts sm_86 SASS (official wheels omit exact sm_89)
+if python3 "$K/scripts/lib/anyh_cuda_check.py" > "$TMP/anyh_cuda.txt" 2>&1; then
+  check "anyh_cuda_check self-test" "$(grep -c '^FAIL:' "$TMP/anyh_cuda.txt")" 0
+else
+  echo "FAIL - anyh_cuda_check.py self-test"; nfail=$((nfail+1))
+fi
 
 echo; [ "$nfail" = 0 ] && echo "ALL PASS" || echo "$nfail FAILED"
 exit "$nfail"

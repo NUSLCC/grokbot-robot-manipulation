@@ -2,9 +2,10 @@
 # 20_install_anyh.sh - AnyH (arXiv 2612.04360): horizon-conditioned action-chunking on the A2A backbone.
 # Official code: https://github.com/Enderfga/AnyH (cited on arXiv / https://enderfga.cn/AnyH).
 # Env: $RSP_HOME/envs/anyh (uv venv, Python 3.10). Source: $RSP_HOME/src/AnyH @ $ANYH_REF.
-# torch is installed explicitly from the $TORCH_CUDA index (cu128 default) so Ada (sm_89) / Blackwell
-# (sm_120) kernels are present; a bare requirements.txt resolve has been seen to warn "no sm_89, fall
-# back to sm_86" on RTX 4090. robomimic 0.3.0 is installed with --no-deps (upstream README).
+# torch is installed from the $TORCH_CUDA index when missing/wrong version (cu128 default). Official
+# wheels may omit exact Ada sm_89 SASS and ship sm_86 instead — that is compatible; the smoke uses
+# scripts/lib/anyh_cuda_check.py (same-major lower-minor / PTX <= capability + tiny matmul).
+# robomimic 0.3.0 is installed with --no-deps (upstream README).
 # Downloads robomimic Square PH demos, renders 84x84 dual-camera images (resumable; numba off), converts
 # to zarr (SKIP_DATA=1 skips).
 set -euo pipefail
@@ -22,39 +23,54 @@ SHORT="$(git -C "$SRC" rev-parse --short HEAD)"
 PY="$ENV/bin/python"
 export CC="${CC:-gcc}" CXX="${CXX:-g++}"
 
-log "Installing torch==$ANYH_TORCH / torchvision==$ANYH_TORCHVISION ($TORCH_CUDA) into $ENV"
-uv pip install --python "$PY" --torch-backend "$TORCH_CUDA" \
-  "torch==$ANYH_TORCH" "torchvision==$ANYH_TORCHVISION"
+# Skip torch reinstall when the pinned CUDA build is already present (version prefix + cuda runtime).
+torch_pin_ok() {
+  "$PY" - "$ANYH_TORCH" "$ANYH_TORCHVISION" <<'PY'
+import importlib.metadata as m, sys
+want_t, want_v = sys.argv[1], sys.argv[2]
+try:
+    import torch
+except Exception:
+    raise SystemExit(1)
+tver = m.version("torch")
+try:
+    vver = m.version("torchvision")
+except Exception:
+    raise SystemExit(1)
+# Accept 2.7.1 or 2.7.1+cu128 etc.
+ok_t = tver == want_t or tver.startswith(want_t + "+")
+ok_v = vver == want_v or vver.startswith(want_v + "+")
+ok_cuda = bool(getattr(torch.version, "cuda", None))
+raise SystemExit(0 if (ok_t and ok_v and ok_cuda) else 1)
+PY
+}
+
+if torch_pin_ok; then
+  ok "torch==$ANYH_TORCH / torchvision==$ANYH_TORCHVISION already present (CUDA build); skipping reinstall"
+else
+  log "Installing torch==$ANYH_TORCH / torchvision==$ANYH_TORCHVISION ($TORCH_CUDA) into $ENV"
+  uv pip install --python "$PY" --torch-backend "$TORCH_CUDA" \
+    "torch==$ANYH_TORCH" "torchvision==$ANYH_TORCHVISION"
+fi
+
 # Remaining deps from upstream requirements (skip torch pins so we keep the CUDA wheel above).
 REQ_FILTERED="$(mktemp)"
 grep -vE '^(torch|torchvision)([=<[:space:]]|$)' "$SRC/requirements.txt" > "$REQ_FILTERED" || true
 uv pip install --python "$PY" -r "$REQ_FILTERED"
 rm -f "$REQ_FILTERED"
+# robomimic is idempotent with --no-deps; cheap when already installed.
 uv pip install --python "$PY" --no-deps "robomimic==$ANYH_ROBOMIMIC"
 
 select_mujoco_gl "$PY"
 
-log "Verifying imports + CUDA (arch list must include this GPU)"
+log "Verifying imports + CUDA (compatible arch + matmul)"
 "$PY" - <<PY
 import os, sys
 sys.path.insert(0, "$SRC")
-import torch
-print("torch", torch.__version__, "cuda", torch.version.cuda, "gpu ok:", torch.cuda.is_available(),
-      "MUJOCO_GL", os.environ.get("MUJOCO_GL"))
-if torch.cuda.is_available():
-    cap = torch.cuda.get_device_capability(0)
-    archs = torch.cuda.get_arch_list()
-    print("gpu capability", cap, "| torch arch list", archs)
-    tag = f"sm_{cap[0]}{cap[1]}"
-    if tag not in archs:
-        # Soft fallback to an older sm_* often "works" but is the wrong wheel for Ada/Blackwell.
-        raise SystemExit(
-            f"ERROR: this torch build has no kernels for {tag} (arch list: {archs}). "
-            f"Reinstall with TORCH_CUDA=$TORCH_CUDA torch==$ANYH_TORCH from the CUDA index "
-            f"(see scripts/20_install_anyh.sh)."
-        )
-    (torch.ones(8, device="cuda") * 2).sum().item()
-    print("cuda kernel launch ok")
+sys.path.insert(0, "$RSP_KIT_DIR/scripts/lib")
+import anyh_cuda_check
+anyh_cuda_check.assert_torch_cuda_ok()
+print("MUJOCO_GL", os.environ.get("MUJOCO_GL"))
 import anyh, anyh.robomimic_compat  # noqa: F401
 import robomimic, robosuite, mujoco
 print("anyh import ok | robomimic", getattr(robomimic, "__version__", "?"),
