@@ -38,12 +38,15 @@ EVAL_DIR="${EVAL_DIR:-$RSP_LOGS/anyh_eval_$STAMP}"
 mkdir -p "$OUT_DIR" "$EVAL_DIR"
 
 select_mujoco_gl "$PY"
-export PYTHONPATH="$SRC${PYTHONPATH:+:$PYTHONPATH}"
+# Upstream ``anyh`` is not pip-installed. Replace ambient PYTHONPATH (do not append — can leak
+# system dist-packages from an interactive shell) with only the pinned checkout.
+export ANYH_ROOT="$SRC"
+export PYTHONPATH="$SRC"
 
 # Resolve device: fall back to CPU only when CUDA is unavailable (smoke / CI without GPU).
 DEVICE="$("$PY" -c "import torch; d='$DEVICE'; print(d if torch.cuda.is_available() or not d.startswith('cuda') else 'cpu')")"
 log "AnyH Square  commit=$SHORT  device=$DEVICE  epochs=$EPOCHS  horizons=$HORIZONS  n_episodes=$N_EPISODES  seed=$SEED"
-log "out_dir=$OUT_DIR  eval_dir=$EVAL_DIR"
+log "out_dir=$OUT_DIR  eval_dir=$EVAL_DIR  ANYH_ROOT=$ANYH_ROOT"
 
 find_ckpt() {
   local root="$1" c=""
@@ -79,8 +82,8 @@ eval_horizons() {
     [ -n "$h" ] || continue
     local jf="$EVAL_DIR/${tag}_h${h}.json"
     log "Eval $tag at h=$h ($N_EPISODES episodes) -> $jf"
-    # anyh_eval_robomimic.py disables robosuite numba before NutAssembly offscreen eval.
-    (cd "$SRC" && "$PY" "$RSP_KIT_DIR/scripts/lib/anyh_eval_robomimic.py" \
+    # anyh_eval_robomimic.py: ANYH_ROOT on sys.path + disable robosuite numba for NutAssembly.
+    (cd "$SRC" && ANYH_ROOT="$SRC" "$PY" "$RSP_KIT_DIR/scripts/lib/anyh_eval_robomimic.py" \
       "$SRC/scripts/eval_robomimic.py" --ckpt "$ckpt" --h "$h" --controller fixed \
       --n_episodes "$N_EPISODES" --seed "$EVAL_SEED" --device "$DEVICE" --out "$jf")
     out_jsons+=("$jf")

@@ -20,11 +20,15 @@ This wrapper:
   * recreates the env every ``--env-refresh`` demos as belt-and-suspenders
   * flushes after each demo so a crash keeps prior work
 
-Usage (from the AnyH source tree, with PYTHONPATH including this kit's scripts/lib or absolute path):
+Usage (kit helper; ``anyh`` is not pip-installed — resolve upstream via ANYH_ROOT /
+``--anyh-root``, typically ``$RSP_SRC/AnyH``):
 
-  python /path/to/anyh_render_robomimic.py \\
+  ANYH_ROOT=/path/to/AnyH python /path/to/anyh_render_robomimic.py \\
     --dataset data/robomimic/square/ph/demo_v141.hdf5 --output_name image_84.hdf5 \\
     --camera_names agentview robot0_eye_in_hand --camera_height 84 --camera_width 84 --done_mode 2
+
+  # CI / dry-run (fake upstream layout with anyh/robomimic_compat.py stub):
+  python anyh_render_robomimic.py --import-check --anyh-root /tmp/fake_AnyH
 """
 
 from __future__ import annotations
@@ -33,6 +37,13 @@ import argparse
 import json
 import os
 import sys
+
+# Absolute invocation puts scripts/lib on sys.path[0], not the upstream checkout.
+_LIB = os.path.dirname(os.path.abspath(__file__))
+if _LIB not in sys.path:
+    sys.path.insert(0, _LIB)
+
+from anyh_paths import ensure_anyh_root  # noqa: E402
 
 
 def _disable_numba() -> None:
@@ -81,9 +92,9 @@ def _write_episode(data_grp, ep, traj, is_robosuite_env, compress, exclude_next_
 
 def main() -> int:
     ap = argparse.ArgumentParser()
-    ap.add_argument("--dataset", required=True)
-    ap.add_argument("--output_name", required=True)
-    ap.add_argument("--camera_names", nargs="+", required=True)
+    ap.add_argument("--dataset", default=None)
+    ap.add_argument("--output_name", default=None)
+    ap.add_argument("--camera_names", nargs="+", default=None)
     ap.add_argument("--camera_height", type=int, default=84)
     ap.add_argument("--camera_width", type=int, default=84)
     ap.add_argument("--done_mode", type=int, default=2)
@@ -97,12 +108,32 @@ def main() -> int:
                     help="recreate the robosuite env every N newly rendered demos (0 = never)")
     ap.add_argument("--fresh", action="store_true",
                     help="ignore any partial output and start from scratch")
+    ap.add_argument(
+        "--anyh-root",
+        default=None,
+        help="Upstream AnyH checkout (default: $ANYH_ROOT / $RSP_ANYH_SRC / cwd)",
+    )
+    ap.add_argument(
+        "--import-check",
+        action="store_true",
+        help="Resolve ANYH_ROOT, import anyh.robomimic_compat, exit 0 (CI/dry-run; no robosuite)",
+    )
     args = ap.parse_args()
 
-    _disable_numba()
+    root = ensure_anyh_root(args.anyh_root)
+    print(f"anyh_render: ANYH_ROOT={root}", flush=True)
 
-    # AnyH compat shims (mujoco_py / egl_probe) — import after macros, before robomimic.
+    # AnyH compat shims (mujoco_py / egl_probe) — need upstream on sys.path (not pip-installed).
     import anyh.robomimic_compat  # noqa: F401
+
+    if args.import_check:
+        print("anyh_render: import-check ok", flush=True)
+        return 0
+
+    if not args.dataset or not args.output_name or not args.camera_names:
+        ap.error("--dataset, --output_name, and --camera_names are required unless --import-check")
+
+    _disable_numba()
 
     import h5py
     import numpy as np

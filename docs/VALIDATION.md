@@ -115,6 +115,7 @@ Notes:
   **N=50** episodes/horizon (set `N_EPISODES=300` for the paper protocol). Training five specialists is not part of
   the default step (`TRAIN_SPECIALIST=1 SPECIALIST_H=8` trains one fixed-menu baseline). Official code ships only
   Square (`configs/square.yaml`); project page: https://enderfga.cn/AnyH.
+* **AnyH package path:** upstream `anyh` is not pip-installed. Install/train set `ANYH_ROOT=$RSP_SRC/AnyH` and replace `PYTHONPATH` with that checkout only (do not append ambient `PYTHONPATH`). Helpers [`anyh_paths.py`](../scripts/lib/anyh_paths.py) / `--anyh-root` / `--import-check` make absolute kit script invocations resolve `import anyh` (cwd alone is not on `sys.path[0]`).
 * **AnyH Square render:** kit uses [`scripts/lib/anyh_render_robomimic.py`](../scripts/lib/anyh_render_robomimic.py)
   (not upstream `render_robomimic.py`) so that (1) `robosuite.macros.ENABLE_NUMBA=False` before NutAssembly
   offscreen playback — robosuite 1.4.1 notes numba+NutAssembly+offscreen is unsafe; on lcc-4090 the upstream

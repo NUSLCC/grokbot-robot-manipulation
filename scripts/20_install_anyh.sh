@@ -19,6 +19,11 @@ git_sync https://github.com/Enderfga/AnyH.git "$SRC" "$ANYH_REF"
 COMMIT="$(git -C "$SRC" rev-parse HEAD)"
 SHORT="$(git -C "$SRC" rev-parse --short HEAD)"
 
+# Upstream ``anyh`` is not pip-installed. Point helpers at the checkout only — do not append
+# ambient PYTHONPATH (interactive shells can leak /usr/local/.../dist-packages).
+export ANYH_ROOT="$SRC"
+export PYTHONPATH="$SRC"
+
 [ -x "$ENV/bin/python" ] || uv venv --python "$ANYH_PY" "$ENV"
 PY="$ENV/bin/python"
 export CC="${CC:-gcc}" CXX="${CXX:-g++}"
@@ -66,17 +71,22 @@ select_mujoco_gl "$PY"
 log "Verifying imports + CUDA (compatible arch + matmul)"
 "$PY" - <<PY
 import os, sys
-sys.path.insert(0, "$SRC")
 sys.path.insert(0, "$RSP_KIT_DIR/scripts/lib")
+from anyh_paths import ensure_anyh_root
+ensure_anyh_root("$SRC")
 import anyh_cuda_check
 anyh_cuda_check.assert_torch_cuda_ok()
 print("MUJOCO_GL", os.environ.get("MUJOCO_GL"))
+print("ANYH_ROOT", os.environ.get("ANYH_ROOT"))
+print("PYTHONPATH", os.environ.get("PYTHONPATH"))
 import anyh, anyh.robomimic_compat  # noqa: F401
 import robomimic, robosuite, mujoco
 print("anyh import ok | robomimic", getattr(robomimic, "__version__", "?"),
       "| robosuite", getattr(robosuite, "__version__", "?"), "| mujoco", mujoco.__version__)
 print("AnyH upstream commit $COMMIT")
 PY
+# Exercise the same path resolution the render helper uses (absolute script path ≠ cwd on sys.path).
+"$PY" "$RENDER_PY" --import-check --anyh-root "$SRC"
 
 # Upstream unit tests are CPU-only and catch horizon addressing / prefix masking regressions.
 if [ "${SKIP_UPSTREAM_TESTS:-0}" != 1 ]; then
@@ -132,7 +142,8 @@ prepare_square_data() {
       log "Rendering Square cameras at 84x84 (agentview + wrist); resumable, numba off — this can take a while"
     fi
     # Kit wrapper: ENABLE_NUMBA=False + resume partial hdf5. Upstream render_robomimic.py always truncates.
-    (cd "$SRC" && "$PY" "$RENDER_PY" --done_mode 2 \
+    # Pass --anyh-root explicitly: absolute $RENDER_PY puts scripts/lib on sys.path[0], not $SRC.
+    (cd "$SRC" && "$PY" "$RENDER_PY" --anyh-root "$SRC" --done_mode 2 \
       --dataset data/robomimic/square/ph/demo_v141.hdf5 --output_name image_84.hdf5 \
       --camera_names agentview robot0_eye_in_hand --camera_height 84 --camera_width 84)
     rebuilt_images=1

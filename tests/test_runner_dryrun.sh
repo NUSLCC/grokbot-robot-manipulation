@@ -163,5 +163,39 @@ else
   echo "FAIL - anyh_cuda_check.py self-test"; nfail=$((nfail+1))
 fi
 
+# Fake upstream layout: helpers must resolve anyh/ without pip install (the GPU failure mode).
+# Absolute helper paths put scripts/lib on sys.path[0] — cwd alone is not enough.
+FAKE="$TMP/fake_AnyH"
+mkdir -p "$FAKE/anyh" "$FAKE/scripts"
+printf '# fake AnyH package\n' > "$FAKE/anyh/__init__.py"
+printf 'MARKER = "fake-robomimic-compat"\n' > "$FAKE/anyh/robomimic_compat.py"
+printf 'import anyh.robomimic_compat as c\nassert c.MARKER == "fake-robomimic-compat"\nprint("fake-eval-ok")\n' \
+  > "$FAKE/scripts/eval_robomimic.py"
+# Sanitized PYTHONPATH: only the fake checkout (no ambient leak).
+unset PYTHONPATH || true
+out="$(PYTHONPATH=/usr/local/lib/python3.8/dist-packages ANYH_ROOT="$FAKE" \
+  python3 "$K/scripts/lib/anyh_paths.py" 2>&1)" && true
+check "anyh_paths finds fake root" "$(grep -c "anyh_root $FAKE" <<<"$out")" 1
+check "anyh_paths imports fake anyh" "$(grep -c 'import ok' <<<"$out")" 1
+# Absolute path to render helper + --import-check (reproduces install's render invocation).
+out="$(python3 "$K/scripts/lib/anyh_render_robomimic.py" --import-check --anyh-root "$FAKE" 2>&1)" && true
+check "anyh_render import-check" "$(grep -c 'anyh_render: import-check ok' <<<"$out")" 1
+check "anyh_render prints ANYH_ROOT" "$(grep -c "anyh_render: ANYH_ROOT=$FAKE" <<<"$out")" 1
+# Without ANYH_ROOT / --anyh-root and with cwd outside the fake tree, must fail clearly.
+out="$(cd "$TMP" && env -u ANYH_ROOT -u RSP_ANYH_SRC -u PYTHONPATH \
+  python3 "$K/scripts/lib/anyh_render_robomimic.py" --import-check 2>&1)" && rc=$? || rc=$?
+check "anyh_render fails without root" "$rc" 1
+check "anyh_render missing-root hint" "$(grep -cE 'ANYH_ROOT|Cannot locate' <<<"$out")" 1
+# Eval wrapper --import-check (no robosuite) + real script path fallback.
+out="$(python3 "$K/scripts/lib/anyh_eval_robomimic.py" --import-check --anyh-root "$FAKE" 2>&1)" && true
+check "anyh_eval import-check" "$(grep -c 'anyh_eval: import-check ok' <<<"$out")" 1
+# Train-style: PYTHONPATH replaced (not appended) — fake anyh wins over a junk prefix path.
+out="$(cd "$FAKE" && PYTHONPATH="$FAKE" python3 -c 'import anyh.robomimic_compat as c; print(c.MARKER)' 2>&1)" && true
+check "train-style PYTHONPATH=SRC only" "$out" "fake-robomimic-compat"
+# Mimic install verify: absolute render path with ANYH_ROOT env (no --anyh-root flag).
+out="$(cd /tmp && ANYH_ROOT="$FAKE" PYTHONPATH="$FAKE" \
+  python3 "$K/scripts/lib/anyh_render_robomimic.py" --import-check 2>&1)" && true
+check "anyh_render via ANYH_ROOT env" "$(grep -c 'anyh_render: import-check ok' <<<"$out")" 1
+
 echo; [ "$nfail" = 0 ] && echo "ALL PASS" || echo "$nfail FAILED"
 exit "$nfail"
