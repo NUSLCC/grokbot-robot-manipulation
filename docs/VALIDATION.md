@@ -1,24 +1,25 @@
 # Validation: what was tested, how, and the results
 
-This page documents the kit's validation run: the headless runner, the 16 steps it runs, the exact
+This page documents the kit's validation run: the headless runner, the 17 steps it runs, the exact
 quick and full-length settings (taken from the scripts), the results measured on lcc-TRX40 (dual RTX 3090) and lcc-4090 (RTX 4090),
 the problems found and fixed on the way, and how to rerun everything.
 
-!!! summary "Status (Nov 4, 2026; AnyH step added Dec 2026)"
-    * **Quick run (`QUICK=1`) on lcc-TRX40 (dual RTX 3090): all 14 steps PASS** (Oct 31 – Nov 1, 2026; before AnyH).
+!!! summary "Status (Nov 4, 2026; AnyH + dex-hand steps added Dec 2026)"
+    * **Quick run (`QUICK=1`) on lcc-TRX40 (dual RTX 3090): all 14 steps PASS** (Oct 31 – Nov 1, 2026; before AnyH / dex-hand).
       Quick-mode success rates are pipeline checks, not meaningful policy scores.
     * **Full-length run on lcc-TRX40 (Nov 1, 2026): all 10 steps PASS.** `isaac_mimic` first
       failed on robomimic's "overwrite?" prompt; the fix (`5d1f64e`) passed on rerun `20261101-221416` (88%, 44/50).
       See [Full-length run](#full-length-run-dual-rtx-3090).
-    * **lcc-TRX40 caveat:** this machine has faulty RAM (memtester bit flips, Nov 2026). Its results are not trustworthy until the RAM is fixed and the runs are repeated.
-    * **lcc-4090 (RTX 4090): quick run and full-length training/eval done Nov 4, 2026** (14 steps). Isaac Lab was upgraded in place to 3.0.0 and validated. Full-length highlights: Mimic 86% (43/50); ManiSkill PushCube 100%; Isaac Lift mean reward 23.5; Diffusion PushT 42% (50 eps); ACT aloha 30% (10 eps); π0.5 LIBERO 97.0% (400 eps); SmolVLA LIBERO 83.0% (400 eps, re-plan every 10 steps, dedicated MuJoCo 3.3.2 env). See [lcc-4090](#quick-and-full-length-run-lcc-4090).
-    * **AnyH (arXiv 2612.04360)** install + Square multi-horizon eval steps added (not yet measured on hardware). Paper Table 2 targets are listed under [The 16 steps](#the-16-steps).
-    * WSL2 (including an RTX 5090 laptop profile) is supported but is not being tested for now ([WSL2.md](WSL2.md)).
+    * **lcc-TRX40 caveat:** this machine has been sold; historical results kept. It also had faulty RAM (memtester bit flips, Nov 2026), so those numbers are not trustworthy.
+    * **lcc-4090 (RTX 4090, Ubuntu 24.04): quick run and full-length training/eval done Nov 4, 2026** (14 steps). Isaac Lab was upgraded in place to 3.0.0 and validated. Full-length highlights: Mimic 86% (43/50); ManiSkill PushCube 100%; Isaac Lift mean reward 23.5; Diffusion PushT 42% (50 eps); ACT aloha 30% (10 eps); π0.5 LIBERO 97.0% (400 eps); SmolVLA LIBERO 83.0% (400 eps, re-plan every 10 steps, dedicated MuJoCo 3.3.2 env). See [lcc-4090](#quick-and-full-length-run-lcc-4090).
+    * **AnyH (arXiv 2612.04360)** install + Square multi-horizon eval steps added (not yet measured on hardware). Paper Table 2 targets are listed under [The 17 steps](#the-17-steps).
+    * **Dexterous-hand baseline** (`isaac_rl_kukaallegro`: Isaac-Reorient-KukaAllegro / Isaac-Lift-KukaAllegro) added; not yet measured on hardware.
+    * WSL2 (including a retired RTX 5090 laptop profile) is supported but is not being tested for now ([WSL2.md](WSL2.md)).
 
 ## Contents
 
 1. [The runner](#the-runner)
-2. [The 16 steps](#the-16-steps)
+2. [The 17 steps](#the-17-steps)
 3. [Results: quick run, dual RTX 3090](#quick-run-dual-rtx-3090)
 4. [Full-length run, dual RTX 3090](#full-length-run-dual-rtx-3090)
 5. [Quick and full-length run, lcc-4090](#quick-and-full-length-run-lcc-4090)
@@ -76,7 +77,7 @@ log path and a one-line hint for each failure ([`scripts/lib/results.sh`](../scr
   (`needs X (FAILED)`). A dependency skipped by your choice is assumed to be done already, so its dependents still run.
 * **Exit code** = number of FAILed steps (0 = everything that ran passed).
 
-## The 16 steps
+## The 17 steps
 
 Settings are the exact values in the code: the runner's `QUICK=1` overrides
 (`Q_*` arrays in [`run_wsl_headless.sh`](../scripts/run_wsl_headless.sh)) and, for the full-length run, the
@@ -89,18 +90,19 @@ Isaac checks; AnyH full mode passes the Square recipe below).
 | 02 | `base_deps` | system packages, uv, Miniforge; repairs an interrupted dpkg | [`01_base_deps.sh`](../scripts/01_base_deps.sh) (apt) | same | same | `installed` | – |
 | 03 | `isaac_validate` | Isaac Lab detection, Python 3.12, torch/CUDA in the Isaac env, Newton/Warp pins, `list_envs`, headless rsl_rl smoke on **Newton** | [`02_isaaclab_validate.sh`](../scripts/02_isaaclab_validate.sh), Isaac Lab 3.0.0 + Isaac Sim 6.2.0 (existing, never changed) | `Isaac-Reach-Franka`, 32 envs, 2 iterations | `Isaac-Reach-Franka`, 64 envs, 3 iterations | `checks PASS=n FAIL=n` | – |
 | 04 | `isaac_physx_smoke` | the same smoke with `physics=isaacsim_physx` (exercises Isaac Sim / Kit) | same script, `SMOKE_PHYSICS=isaacsim_physx` | 32 envs, 2 iterations | 64 envs, 3 iterations | `checks PASS=n FAIL=n` | isaac_validate |
-| 05 | `isaac_rl_franka` | Isaac Lab RL training (rsl_rl PPO), headless | [`train/isaaclab_rl_franka.sh`](../scripts/train/isaaclab_rl_franka.sh) | `Isaac-Reach-Franka`, 512 envs, 30 iterations, no play | `Isaac-Lift-Franka`, 1024 envs, 1500 iterations, no play | mean reward, last iteration | isaac_validate |
-| 06 | `isaac_mimic` (optional, `RUN_MIMIC=1`) | Isaac Lab Mimic: annotate subtasks, generate synthetic demos, train robomimic BC, play rollouts | [`train/isaaclab_mimic_stack.sh`](../scripts/train/isaaclab_mimic_stack.sh); NVIDIA's Franka cube-stack human dataset (Isaac 6.2 assets); `Isaac-Stack-Cube-Franka-IK-Rel-Mimic-v0` / `IsaacContrib-Stack-Cube-Franka-IK-Rel` | 20 generated demos (10 envs), 20 epochs, 5 rollouts | 1000 generated demos (100 envs), 1000 epochs, 50 rollouts | `play success x% (k/n rollouts)` | isaac_validate |
-| 07 | `lerobot_install` | LeRobot env + extras; checks gym_aloha and gym_pusht import, build and render headless | [`10_install_lerobot.sh`](../scripts/10_install_lerobot.sh) + [`10b_install_lerobot_libero.sh`](../scripts/10b_install_lerobot_libero.sh) (separate `envs/lerobot-libero`, MuJoCo 3.3.2 / dm-control 1.0.30 for the LIBERO evals: MuJoCo >= 3.4 breaks libero_spatial task 5), LeRobot **v0.6.1** (Python 3.12, torch cu128) | same | same | `installed` | base_deps |
-| 08 | `act_aloha` | train ACT from scratch, then sim eval | `lerobot-train`, dataset `lerobot/aloha_sim_transfer_cube_human`, sim `AlohaTransferCube-v0` (MuJoCo) | 2000 steps, batch 8, eval at 2000, 5 eval episodes | 20000 steps, batch 8, eval/save every 5000, 10 eval episodes | loss, eval success % | lerobot_install |
-| 09 | `diffusion_pusht` | train Diffusion Policy from scratch, then sim eval | `lerobot-train`, dataset `lerobot/pusht`, sim PushT (pygame) | 2000 steps, **batch 32**, eval at 2000, 10 eval episodes | 50000 steps, **batch 64**, eval/save every 10000, 50 eval episodes | loss, eval success % | lerobot_install |
-| 10 | `smolvla_libero_eval` | evaluate a released VLA on LIBERO | `lerobot-eval`, model `lerobot/smolvla_libero`, LIBERO (MuJoCo) | `libero_object`, `N_EPISODES=1` | `libero_object`, `N_EPISODES=2` | success % (`eval_info.json`) | lerobot_install |
-| 11 | `openpi_install` | openpi (JAX + PyTorch) and its Python 3.8 LIBERO client | [`11_install_openpi.sh`](../scripts/11_install_openpi.sh), openpi `main` (commit recorded) | same | same | `installed` | base_deps |
-| 12 | `openpi_pi05_libero_eval` | reproduce π0.5 on LIBERO with the official server/client | openpi `serve_policy.py --env LIBERO` (`gs://openpi-assets/checkpoints/pi05_libero`) + `examples/libero/main.py` | `libero_spatial`, 1 trial per task (10 episodes) | `libero_spatial`, 5 trials per task (50 episodes) | `success x% of n eps` | openpi_install |
-| 13 | `maniskill_install` | ManiSkill3 env, SAPIEN | [`14_install_maniskill.sh`](../scripts/14_install_maniskill.sh), ManiSkill **3.0.1** (Python 3.11) | same | same | `installed` | base_deps |
-| 14 | `maniskill_ppo` | GPU-parallel PPO baseline (state observations) | ManiSkill `examples/baselines/ppo/ppo.py`, `PushCube-v1` | 500,000 steps, 1024 envs | 2,000,000 steps, 2048 envs | eval `success_once`, return | maniskill_install |
-| 15 | `anyh_install` | AnyH env (Python 3.10), torch/CUDA check, robomimic Square PH download + 84² render + zarr | [`20_install_anyh.sh`](../scripts/20_install_anyh.sh), [Enderfga/AnyH](https://github.com/Enderfga/AnyH) `@6c8be6a` (arXiv [2612.04360](https://arxiv.org/abs/2612.04360)) | same | same | `installed` | base_deps |
-| 16 | `anyh_square` | train one AnyH policy on Square, eval success at several execution horizons (core paper claim) | [`train/anyh_square.sh`](../scripts/train/anyh_square.sh), `configs/square.yaml`, MuJoCo/robosuite via robomimic | 2 epochs × 8 steps, batch 8, horizons `2,8,11`, 2 eps/horizon | 300 epochs × 250 steps, batch 32, seed 42, horizons `2,4,8,11,16,32`, **50** eps/horizon | per-horizon success % with 95% Wilson CI, seed, commit | anyh_install |
+| 05 | `isaac_rl_franka` | Isaac Lab RL training (rsl_rl PPO), headless | [`train/isaaclab_rl_franka.sh`](../scripts/train/isaaclab_rl_franka.sh) | `Isaac-Reach-Franka`, 512 envs, 30 iterations, no play | `Isaac-Lift-Franka`, 1024 envs, 1500 iterations, no play | mean reward, last iteration, steps/s | isaac_validate |
+| 06 | `isaac_rl_kukaallegro` | Isaac Lab RL training (rsl_rl PPO), Kuka + Allegro dexterous hand | same script (set `TASK`) | `Isaac-Reorient-KukaAllegro`, 512 envs, 30 iterations, then play | `Isaac-Lift-KukaAllegro`, 1024 envs, 1500 iterations, then play | mean reward, last iter; for reorient also consecutive successes; steps/s; checkpoint | isaac_validate |
+| 07 | `isaac_mimic` (optional, `RUN_MIMIC=1`) | Isaac Lab Mimic: annotate subtasks, generate synthetic demos, train robomimic BC, play rollouts | [`train/isaaclab_mimic_stack.sh`](../scripts/train/isaaclab_mimic_stack.sh); NVIDIA's Franka cube-stack human dataset (Isaac 6.2 assets); `Isaac-Stack-Cube-Franka-IK-Rel-Mimic-v0` / `IsaacContrib-Stack-Cube-Franka-IK-Rel` | 20 generated demos (10 envs), 20 epochs, 5 rollouts | 1000 generated demos (100 envs), 1000 epochs, 50 rollouts | `play success x% (k/n rollouts)` | isaac_validate |
+| 08 | `lerobot_install` | LeRobot env + extras; checks gym_aloha and gym_pusht import, build and render headless | [`10_install_lerobot.sh`](../scripts/10_install_lerobot.sh) + [`10b_install_lerobot_libero.sh`](../scripts/10b_install_lerobot_libero.sh) (separate `envs/lerobot-libero`, MuJoCo 3.3.2 / dm-control 1.0.30 for the LIBERO evals: MuJoCo >= 3.4 breaks libero_spatial task 5), LeRobot **v0.6.1** (Python 3.12, torch cu128) | same | same | `installed` | base_deps |
+| 09 | `act_aloha` | train ACT from scratch, then sim eval | `lerobot-train`, dataset `lerobot/aloha_sim_transfer_cube_human`, sim `AlohaTransferCube-v0` (MuJoCo) | 2000 steps, batch 8, eval at 2000, 5 eval episodes | 20000 steps, batch 8, eval/save every 5000, 10 eval episodes | loss, eval success % | lerobot_install |
+| 10 | `diffusion_pusht` | train Diffusion Policy from scratch, then sim eval | `lerobot-train`, dataset `lerobot/pusht`, sim PushT (pygame) | 2000 steps, **batch 32**, eval at 2000, 10 eval episodes | 50000 steps, **batch 64**, eval/save every 10000, 50 eval episodes | loss, eval success % | lerobot_install |
+| 11 | `smolvla_libero_eval` | evaluate a released VLA on LIBERO | `lerobot-eval`, model `lerobot/smolvla_libero`, LIBERO (MuJoCo) | `libero_object`, `N_EPISODES=1` | `libero_object`, `N_EPISODES=2` | success % (`eval_info.json`) | lerobot_install |
+| 12 | `openpi_install` | openpi (JAX + PyTorch) and its Python 3.8 LIBERO client | [`11_install_openpi.sh`](../scripts/11_install_openpi.sh), openpi `main` (commit recorded) | same | same | `installed` | base_deps |
+| 13 | `openpi_pi05_libero_eval` | reproduce π0.5 on LIBERO with the official server/client | openpi `serve_policy.py --env LIBERO` (`gs://openpi-assets/checkpoints/pi05_libero`) + `examples/libero/main.py` | `libero_spatial`, 1 trial per task (10 episodes) | `libero_spatial`, 5 trials per task (50 episodes) | `success x% of n eps` | openpi_install |
+| 14 | `maniskill_install` | ManiSkill3 env, SAPIEN | [`14_install_maniskill.sh`](../scripts/14_install_maniskill.sh), ManiSkill **3.0.1** (Python 3.11) | same | same | `installed` | base_deps |
+| 15 | `maniskill_ppo` | GPU-parallel PPO baseline (state observations) | ManiSkill `examples/baselines/ppo/ppo.py`, `PushCube-v1` | 500,000 steps, 1024 envs | 2,000,000 steps, 2048 envs | eval `success_once`, return | maniskill_install |
+| 16 | `anyh_install` | AnyH env (Python 3.10), torch/CUDA check, robomimic Square PH download + 84² render + zarr | [`20_install_anyh.sh`](../scripts/20_install_anyh.sh), [Enderfga/AnyH](https://github.com/Enderfga/AnyH) `@6c8be6a` (arXiv [2612.04360](https://arxiv.org/abs/2612.04360)) | same | same | `installed` | base_deps |
+| 17 | `anyh_square` | train one AnyH policy on Square, eval success at several execution horizons (core paper claim) | [`train/anyh_square.sh`](../scripts/train/anyh_square.sh), `configs/square.yaml`, MuJoCo/robosuite via robomimic | 2 epochs × 8 steps, batch 8, horizons `2,8,11`, 2 eps/horizon | 300 epochs × 250 steps, batch 32, seed 42, horizons `2,4,8,11,16,32`, **50** eps/horizon | per-horizon success % with 95% Wilson CI, seed, commit | anyh_install |
 
 Notes:
 
@@ -198,10 +200,10 @@ Numbers are copied from the two `SUMMARY.md` files.
 
 ## Quick and full-length run, lcc-4090
 
-**Machine:** lcc-4090, native Ubuntu 22.04.5, 1× RTX 4090 24 GB (sm_89), NVIDIA driver 595, profile `rtx4090`.
+**Machine:** lcc-4090, native Ubuntu 24.04, 1× RTX 4090 24 GB (sm_89), NVIDIA driver 595, profile `rtx4090`.
 Isaac Lab was upgraded in place from 2.1.1 to **v3.0.0** (branch `isaaclab-3.0.0`); `env_isaaclab` was recreated (Python 3.12, `isaacsim` 6.2.0.0 pip wheel, torch 2.11.0+cu130).
 
-**Quick run** (`QUICK=1 RUN_MIMIC=1`, Nov 4, 2026): **14/14 PASS** after the Isaac upgrade (the first `isaac_validate` failed on the old 2.1.1 env and was rerun). Quick-mode scores are pipeline checks, not policy scores (ACT 20%, Diffusion 0% at 2k steps, Mimic 0/5 at 20 epochs, as on the 3090 quick run).
+**Quick run** (`QUICK=1 RUN_MIMIC=1`, Nov 4, 2026): **14/14 PASS** after the Isaac upgrade (the first `isaac_validate` failed on the old 2.1.1 env and was rerun; before AnyH / dex-hand steps). Quick-mode scores are pipeline checks, not policy scores (ACT 20%, Diffusion 0% at 2k steps, Mimic 0/5 at 20 epochs, as on the 3090 quick run).
 
 **Full-length results (Nov 4, 2026):**
 
@@ -337,9 +339,9 @@ The profile is auto-selected from the GPU name ([`scripts/lib/profiles/`](../scr
 
 | Profile | Machine | Status |
 |---|---|---|
-| `dual3090` | lcc-TRX40: 2× RTX 3090 24 GB (sm_86), native Ubuntu 22.04, driver 595 | Quick 14/14 PASS (Oct 31 – Nov 1); full-length 10/10 PASS (Nov 1). **Caveat:** faulty RAM (memtester bit flips, Nov 2026) — results are not trustworthy until the RAM is fixed and the runs are repeated. |
-| `rtx4090` | lcc-4090: RTX 4090 24 GB (sm_89), native Ubuntu 22.04, driver 595 | **Validated** (quick + full-length, Nov 4, 2026). See [lcc-4090](#quick-and-full-length-run-lcc-4090). |
-| `rtx5090_laptop_wsl` | Windows laptop: RTX 5090 Laptop GPU 24 GB (Blackwell sm_120), WSL2 Ubuntu 24.04, Windows driver 596.36 | Supported, but WSL2 is not being tested for now (see [WSL2.md](WSL2.md)) |
+| `dual3090` (retired) | lcc-TRX40 (sold): 2× RTX 3090 24 GB (sm_86), native Ubuntu 22.04, driver 595 | Historical only. Quick 14/14 PASS (Oct 31 – Nov 1); full-length 10/10 PASS (Nov 1). **Caveat:** faulty / untrusted RAM (memtester bit flips, Nov 2026) — numbers are not trustworthy. |
+| `rtx4090` | lcc-4090: RTX 4090 24 GB (sm_89), native Ubuntu 24.04, driver 595, 64 GB RAM | **Active target.** Validated (quick + full-length, Nov 4, 2026; before AnyH / dex-hand). See [lcc-4090](#quick-and-full-length-run-lcc-4090). Ubuntu 24.04 is supported by Isaac Sim 6.2 / Isaac Lab 3.0 (glibc ≥ 2.35); pinned torch/driver floors in `versions.env` are unchanged. |
+| `rtx5090_laptop_wsl` (retired) | Windows laptop: RTX 5090 Laptop GPU 24 GB (Blackwell sm_120), WSL2 Ubuntu 24.04, Windows driver 596.36 | Retired; no longer used in the lab. |
 
 ## Docs site
 

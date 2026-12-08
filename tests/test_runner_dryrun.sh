@@ -9,7 +9,7 @@ export PATH="$T/fake-bin:$PATH" FAKE_GPU_USED=4321
 mkdir -p "$TMP/eval_smolvla_libero_x"; echo '{"overall":{"pc_success":85.0}}' > "$TMP/eval_smolvla_libero_x/eval_info.json"
 nfail=0
 # Guard: the dry run replays tests/fixtures/<step>.log; a missing fixture silently turns every metric into n/a.
-for f in act_aloha anyh_install anyh_square base_deps diffusion_pusht isaac_mimic isaac_physx_smoke isaac_rl_franka isaac_validate \
+for f in act_aloha anyh_install anyh_square base_deps diffusion_pusht isaac_mimic isaac_physx_smoke isaac_rl_franka isaac_rl_kukaallegro isaac_validate \
          lerobot_install maniskill_install maniskill_ppo openpi_install openpi_pi05_libero_eval smolvla_libero_eval system_check; do
   if [ ! -s "$T/fixtures/$f.log" ]; then echo "FAIL - fixture missing: tests/fixtures/$f.log (is it git-ignored?)"; nfail=$((nfail+1)); fi
 done
@@ -31,13 +31,14 @@ check "openpi_install FAIL"           "$(row openpi_install)" FAIL
 check "openpi eval SKIP (dependency)" "$(row openpi_pi05_libero_eval)" SKIP
 check "maniskill_ppo SKIP via rc 77"  "$(row maniskill_ppo)" SKIP
 check "isaac_mimic optional SKIP"     "$(row isaac_mimic)" SKIP
-check "isaac_rl metric"               "$(met isaac_rl_franka)" "mean reward 0.57, iter 30"
+check "isaac_rl metric"               "$(met isaac_rl_franka)" "mean reward 0.57, iter 30, steps/s 51234"
+check "isaac_hand metric"             "$(met isaac_rl_kukaallegro)" "mean reward 0.38, iter 29, steps/s 45678, cons succ 4, ckpt 20261105-120000"
 check "anyh_square metric"            "$(met anyh_square)" "square seed=42 epochs=2 commit=6c8be6a3eb0f: h2=50.0%[9.5-90.5] h8=100.0%[34.2-100.0] h11=50.0%[9.5-90.5] (n=2 eps)"
 check "peak GPU from sampler"         "$(grep -E '^\| system_check \|' "$S" | awk -F'|' '{gsub(/ /,"",$5); print $5}')" 4321
 check "Blackwell hint"                "$(grep -c 'no Blackwell (sm_120) kernels' "$S")" 1
 check "RAM hint for rc 137"           "$(grep -c 'killed for RAM' "$S")" 1
 check "console table printed"         "$(grep -c '^STEP  ' "$TMP/out.txt")" 1
-check "per-step logs written"         "$(find "$RUNS_DIR" -name '*.log' | grep -c .)" 15
+check "per-step logs written"         "$(find "$RUNS_DIR" -name '*.log' | grep -c .)" 16
 
 # All-pass run with SKIP_ISAAC=1 and maniskill no-render fixture
 rm -rf "$RUNS_DIR"
