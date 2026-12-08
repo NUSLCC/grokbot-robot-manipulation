@@ -107,7 +107,7 @@ Notes:
 * The runner's Isaac checks run `Isaac-Reach-Franka` only. Run `bash scripts/02_isaaclab_validate.sh` directly for its
   default set: `Isaac-Reach-Franka` and `Isaac-Lift-Franka`, each on Newton and on Isaac Sim PhysX.
 * `isaac_mimic` also always runs a small first generation pass (20 envs, 10 trials) before the main one.
-* ACT and Diffusion save their checkpoint before the eval, so `EVAL_ONLY=1` can re-evaluate without retraining.
+* ACT, Diffusion, and AnyH save their checkpoint before (or independently of) eval, so `EVAL_ONLY=1` can re-evaluate without retraining.
 * LeRobot sim evals run in-process (`--eval.use_async_envs=false`), see [issue 7](#issues-found-and-fixed-during-validation).
 * **AnyH paper numbers (Table 2, Square, N=300, 3-seed mean±std; arXiv 2612.04360 §4.2):** Ours
   h2=.403±.038, h4=.619±.032, h8=.892±.024, h16=.837±.022, h32=.820±.029; Spec (5 models)
@@ -125,6 +125,11 @@ Notes:
   ([`anyh_cuda_check.py`](../scripts/lib/anyh_cuda_check.py)) accepts same-major lower-minor SASS (official
   wheels often ship `sm_86` for Ada `sm_89`) or PTX `compute_*` ≤ capability, then runs a tiny matmul.
   Torch is not reinstalled when the pinned CUDA build is already present.
+* **AnyH Square eval:** [`anyh_eval_robomimic.py`](../scripts/lib/anyh_eval_robomimic.py) resumes a partial
+  per-horizon JSON (flush after each episode), recreates the robosuite env every `EVAL_ENV_REFRESH` episodes
+  (default 10), and the train script skips complete horizon JSONs, retries a crashed horizon up to
+  `EVAL_RETRIES` times (default 2), and always prints an `AnyH METRIC` line for whatever horizons finished
+  (even if a later horizon fails). Resume a failed multi-horizon run with `EVAL_ONLY=1 CKPT=... EVAL_DIR=...`.
 
 ## Quick run, dual RTX 3090
 
@@ -294,6 +299,7 @@ Each copy writes its own `runs/gpu0/<timestamp>/SUMMARY.md` and `runs/gpu1/<time
 | `SKIP_STEPS="a b"` | skip these steps |
 | `SKIP_INSTALL=1` | skip `base_deps` and `*_install` |
 | `EVAL_ONLY=1` (optional `CKPT=<.../pretrained_model>` or `CKPT=/path/epoch_XXXX.pt`) | `act_aloha` / `diffusion_pusht` / `anyh_square`: evaluate the newest saved checkpoint, no training |
+| `EVAL_DIR=...`, `EVAL_RETRIES=2`, `EVAL_ENV_REFRESH=10` | `anyh_square`: reuse an existing eval JSON dir (skip complete horizons), retry crashes, recreate env every N episodes |
 | `LIBERO_SUITES=all` (or a comma list), `LIBERO_EPISODES=10` | `smolvla_libero_eval` + `openpi_pi05_libero_eval`: suites (`all` = spatial, object, goal, 10) and episodes per task; benchmark protocol = `all` + `10` |
 | `MIMIC_STAGE=all\|annotate\|generate\|train\|play` | `isaac_mimic`: run one stage; `play` uses the newest robomimic checkpoint (`CHECKPOINT=` overrides) |
 | `N_EPISODES=300`, `HORIZONS=2,4,8,16,32`, `TRAIN_SPECIALIST=1` | `anyh_square`: paper episode count / horizon list / optional fixed-horizon specialist |
@@ -307,6 +313,10 @@ Examples:
 ```bash
 EVAL_ONLY=1 QUICK=1 ONLY_STEPS="act_aloha diffusion_pusht" bash scripts/run_wsl_headless.sh
 RUN_MIMIC=1 QUICK=1 MIMIC_STAGE=play ONLY_STEPS=isaac_mimic bash scripts/run_wsl_headless.sh
+# AnyH: resume eval after a mid-horizon crash (skips complete h2/h4/h8/h11 JSONs; finishes h16/h32)
+EVAL_ONLY=1 CKPT="$RSP_HOME/checkpoints/anyh_square-20261208-105725/epoch_0300.pt" \
+  EVAL_DIR="$RSP_HOME/logs/anyh_eval_20261208-105725" \
+  ONLY_STEPS=anyh_square bash scripts/run_wsl_headless.sh
 ```
 
 ### Known risks for the full-length run

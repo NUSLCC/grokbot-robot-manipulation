@@ -156,6 +156,17 @@ python3 -c 'import json,sys; p=sys.argv[1]; json.dump({"ckpt":"x.pt","controller
 out="$(python3 "$K/scripts/lib/anyh_report.py" --task square --seed 42 --epochs 300 --commit 6c8be6a3eb0f --eval-json "$TMP/anyhjs/h8.json")"
 check "anyh_report success line" "$(grep -c 'AnyH h=8 success=0.900 n=10 successes=9' <<<"$out")" 1
 check "anyh_report METRIC line"  "$(grep -cE 'AnyH METRIC square seed=42 epochs=300 commit=6c8be6a3eb0f: h8=90\.0%\[[0-9.]+-[0-9.]+\] \(n=10 eps\)' <<<"$out")" 1
+# Partial multi-horizon report: skip missing paths; mark incomplete JSON with *
+python3 -c 'import json,sys; p=sys.argv[1]; json.dump({"ckpt":"x.pt","controller":"fixed","h":16,"latency":0,"success_rate":0.68,"partial":True,"episodes":[{"episode":i,"success":i%2==0} for i in range(28)]}, open(p,"w"))' "$TMP/anyhjs/h16_partial.json"
+out="$(python3 "$K/scripts/lib/anyh_report.py" --task square --seed 42 --epochs 300 --commit 6c8be6a3eb0f --skip-missing \
+  --eval-json "$TMP/anyhjs/h8.json" "$TMP/anyhjs/missing.json" "$TMP/anyhjs/h16_partial.json")"
+check "anyh_report skip-missing" "$(grep -c 'missing eval json' <<<"$out")" 1
+check "anyh_report partial marker" "$(grep -c 'h=16 success=.* partial' <<<"$out")" 1
+check "anyh_report partial METRIC *" "$(grep -cE 'h16=.*%\[[0-9.]+-[0-9.]+\]\*' <<<"$out")" 1
+# Eval JSON resume helper: complete vs incomplete counts
+python3 -c 'import json,sys; json.dump({"episodes":[{"episode":i,"success":True} for i in range(50)],"h":2}, open(sys.argv[1],"w"))' "$TMP/anyhjs/h2_full.json"
+check "eval json complete=50" "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["episodes"]))' "$TMP/anyhjs/h2_full.json")" 50
+check "eval json partial=28" "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["episodes"]))' "$TMP/anyhjs/h16_partial.json")" 28
 # anyh_cuda_check.py: Ada sm_89 accepts sm_86 SASS (official wheels omit exact sm_89)
 if python3 "$K/scripts/lib/anyh_cuda_check.py" > "$TMP/anyh_cuda.txt" 2>&1; then
   check "anyh_cuda_check self-test" "$(grep -c '^FAIL:' "$TMP/anyh_cuda.txt")" 0

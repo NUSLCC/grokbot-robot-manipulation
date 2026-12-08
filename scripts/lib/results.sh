@@ -144,6 +144,10 @@ failure_hint() {
     echo "robosuite NutAssembly render hit the numba/offscreen bug (bool tag in merge_assets): git pull the kit (anyh_render_robomimic.py disables numba and resumes partial image_84.hdf5) and rerun ONLY_STEPS=anyh_install"
   elif _hint_has "No module named 'anyh'|No module named \"anyh\""; then
     echo "AnyH package not on sys.path (not pip-installed): git pull so install/train set ANYH_ROOT=\$RSP_SRC/AnyH and sanitized PYTHONPATH, then rerun ONLY_STEPS=anyh_install"
+  elif _hint_has 'Segmentation fault|core dumped' && _hint_has 'anyh_eval|eval_robomimic|anyh_square'; then
+    echo "AnyH eval native crash (MuJoCo/EGL): git pull for resume/retry/env-refresh eval, then EVAL_ONLY=1 CKPT=<epoch_*.pt> EVAL_DIR=<anyh_eval_*> ONLY_STEPS=anyh_square bash scripts/run_wsl_headless.sh (complete horizon JSONs are skipped)"
+  elif _hint_has 'AnyH Square eval incomplete'; then
+    echo "AnyH eval incomplete: resume with EVAL_ONLY=1 CKPT=<epoch_*.pt> EVAL_DIR=<logs/anyh_eval_*> ONLY_STEPS=anyh_square (skips finished horizons; retries crashed ones)"
   elif _hint_has 'this torch build has no kernels compatible with sm_'; then
     echo "AnyH torch wheel has no compatible kernels for this GPU (needs same-major SASS or PTX <= capability): git pull and rerun scripts/20_install_anyh.sh (TORCH_CUDA=$TORCH_CUDA)"
   elif _hint_has 'Run scripts/(1[0-9]|20)_install'; then
