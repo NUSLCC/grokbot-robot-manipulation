@@ -1,0 +1,9 @@
+[ OK ] torch==2.7.1 / torchvision==0.22.1 already present (CUDA build); skipping reinstall
+gpu capability (8, 9) | torch arch list ['sm_75', 'sm_80', 'sm_86', 'sm_90', 'sm_100', 'sm_120', 'compute_120']
+arch compatibility: compatible SASS sm_86 for device sm_89
+cuda matmul ok
+anyh_render: robosuite.macros.ENABLE_NUMBA = False (NutAssembly + offscreen)
+anyh_render: 200 demos total, 0 already rendered, 200 remaining -> /home/u/robot-sim/src/AnyH/data/robomimic/square/ph/image_84.hdf5
+anyh_render: Wrote 200 trajectories to /home/u/robot-sim/src/AnyH/data/robomimic/square/ph/image_84.hdf5
+[ OK ] Square data ready: /home/u/robot-sim/src/AnyH/data/square_ph_84.zarr
+[ OK ] AnyH env: /home/u/robot-sim/envs/anyh ; src: /home/u/robot-sim/src/AnyH @6c8be6a ; commit 6c8be6a3eb0fbab7e5ce68a844ef231d0f6cdb4a

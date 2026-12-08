@@ -59,6 +59,7 @@ bash scripts/16_install_robotwin.sh      # phase 2 (builds CuRobo, so it needs a
 bash scripts/17_install_rlinf.sh         # phase 3 (RLINF_USE_DOCKER=1 for the official image)
 bash scripts/18_install_simplevla_rl.sh  # phase 3, optional: code/eval only on 24 GB
 I_UNDERSTAND_ARENA_IS_ALPHA=1 bash scripts/19_install_isaaclab_arena.sh   # optional
+bash scripts/20_install_anyh.sh          # AnyH (arXiv 2612.04360) + robomimic Square data
 ```
 Or run phase 1 end to end: `QUICK=1 bash scripts/run_phase1.sh`.
 

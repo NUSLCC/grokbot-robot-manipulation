@@ -1,23 +1,24 @@
 # Validation: what was tested, how, and the results
 
-This page documents the kit's validation run: the headless runner, the 14 steps it runs, the exact
+This page documents the kit's validation run: the headless runner, the 16 steps it runs, the exact
 quick and full-length settings (taken from the scripts), the results measured on lcc-TRX40 (dual RTX 3090) and lcc-4090 (RTX 4090),
 the problems found and fixed on the way, and how to rerun everything.
 
-!!! summary "Status (Nov 4, 2026)"
-    * **Quick run (`QUICK=1`) on lcc-TRX40 (dual RTX 3090): all 14 steps PASS** (Oct 31 – Nov 1, 2026).
+!!! summary "Status (Nov 4, 2026; AnyH step added Dec 2026)"
+    * **Quick run (`QUICK=1`) on lcc-TRX40 (dual RTX 3090): all 14 steps PASS** (Oct 31 – Nov 1, 2026; before AnyH).
       Quick-mode success rates are pipeline checks, not meaningful policy scores.
     * **Full-length run on lcc-TRX40 (Nov 1, 2026): all 10 steps PASS.** `isaac_mimic` first
       failed on robomimic's "overwrite?" prompt; the fix (`5d1f64e`) passed on rerun `20261101-221416` (88%, 44/50).
       See [Full-length run](#full-length-run-dual-rtx-3090).
     * **lcc-TRX40 caveat:** this machine has faulty RAM (memtester bit flips, Nov 2026). Its results are not trustworthy until the RAM is fixed and the runs are repeated.
-    * **lcc-4090 (RTX 4090): quick run and full-length training/eval done Nov 4, 2026.** Isaac Lab was upgraded in place to 3.0.0 and validated. Full-length highlights: Mimic 86% (43/50); ManiSkill PushCube 100%; Isaac Lift mean reward 23.5; Diffusion PushT 42% (50 eps); ACT aloha 30% (10 eps); π0.5 LIBERO 97.0% (400 eps); SmolVLA LIBERO 83.0% (400 eps, re-plan every 10 steps, dedicated MuJoCo 3.3.2 env). See [lcc-4090](#quick-and-full-length-run-lcc-4090).
+    * **lcc-4090 (RTX 4090): quick run and full-length training/eval done Nov 4, 2026** (14 steps). Isaac Lab was upgraded in place to 3.0.0 and validated. Full-length highlights: Mimic 86% (43/50); ManiSkill PushCube 100%; Isaac Lift mean reward 23.5; Diffusion PushT 42% (50 eps); ACT aloha 30% (10 eps); π0.5 LIBERO 97.0% (400 eps); SmolVLA LIBERO 83.0% (400 eps, re-plan every 10 steps, dedicated MuJoCo 3.3.2 env). See [lcc-4090](#quick-and-full-length-run-lcc-4090).
+    * **AnyH (arXiv 2612.04360)** install + Square multi-horizon eval steps added (not yet measured on hardware). Paper Table 2 targets are listed under [The 16 steps](#the-16-steps).
     * WSL2 (including an RTX 5090 laptop profile) is supported but is not being tested for now ([WSL2.md](WSL2.md)).
 
 ## Contents
 
 1. [The runner](#the-runner)
-2. [The 14 steps](#the-14-steps)
+2. [The 16 steps](#the-16-steps)
 3. [Results: quick run, dual RTX 3090](#quick-run-dual-rtx-3090)
 4. [Full-length run, dual RTX 3090](#full-length-run-dual-rtx-3090)
 5. [Quick and full-length run, lcc-4090](#quick-and-full-length-run-lcc-4090)
@@ -75,12 +76,12 @@ log path and a one-line hint for each failure ([`scripts/lib/results.sh`](../scr
   (`needs X (FAILED)`). A dependency skipped by your choice is assumed to be done already, so its dependents still run.
 * **Exit code** = number of FAILed steps (0 = everything that ran passed).
 
-## The 14 steps
+## The 16 steps
 
 Settings are the exact values in the code: the runner's `QUICK=1` overrides
 (`Q_*` arrays in [`run_wsl_headless.sh`](../scripts/run_wsl_headless.sh)) and, for the full-length run, the
 defaults of each script (the runner passes only `PLAY=0` for RL and `SMOKE_TASKS=Isaac-Reach-Franka` for the
-Isaac checks).
+Isaac checks; AnyH full mode passes the Square recipe below).
 
 | # | Step | What it tests | Tool / model / data / sim | `QUICK=1` | Full length (defaults) | Metric | Needs |
 |---|---|---|---|---|---|---|---|
@@ -98,14 +99,37 @@ Isaac checks).
 | 12 | `openpi_pi05_libero_eval` | reproduce π0.5 on LIBERO with the official server/client | openpi `serve_policy.py --env LIBERO` (`gs://openpi-assets/checkpoints/pi05_libero`) + `examples/libero/main.py` | `libero_spatial`, 1 trial per task (10 episodes) | `libero_spatial`, 5 trials per task (50 episodes) | `success x% of n eps` | openpi_install |
 | 13 | `maniskill_install` | ManiSkill3 env, SAPIEN | [`14_install_maniskill.sh`](../scripts/14_install_maniskill.sh), ManiSkill **3.0.1** (Python 3.11) | same | same | `installed` | base_deps |
 | 14 | `maniskill_ppo` | GPU-parallel PPO baseline (state observations) | ManiSkill `examples/baselines/ppo/ppo.py`, `PushCube-v1` | 500,000 steps, 1024 envs | 2,000,000 steps, 2048 envs | eval `success_once`, return | maniskill_install |
+| 15 | `anyh_install` | AnyH env (Python 3.10), torch/CUDA check, robomimic Square PH download + 84² render + zarr | [`20_install_anyh.sh`](../scripts/20_install_anyh.sh), [Enderfga/AnyH](https://github.com/Enderfga/AnyH) `@6c8be6a` (arXiv [2612.04360](https://arxiv.org/abs/2612.04360)) | same | same | `installed` | base_deps |
+| 16 | `anyh_square` | train one AnyH policy on Square, eval success at several execution horizons (core paper claim) | [`train/anyh_square.sh`](../scripts/train/anyh_square.sh), `configs/square.yaml`, MuJoCo/robosuite via robomimic | 2 epochs × 8 steps, batch 8, horizons `2,8,11`, 2 eps/horizon | 300 epochs × 250 steps, batch 32, seed 42, horizons `2,4,8,11,16,32`, **50** eps/horizon | per-horizon success % with 95% Wilson CI, seed, commit | anyh_install |
 
 Notes:
 
 * The runner's Isaac checks run `Isaac-Reach-Franka` only. Run `bash scripts/02_isaaclab_validate.sh` directly for its
   default set: `Isaac-Reach-Franka` and `Isaac-Lift-Franka`, each on Newton and on Isaac Sim PhysX.
 * `isaac_mimic` also always runs a small first generation pass (20 envs, 10 trials) before the main one.
-* ACT and Diffusion save their checkpoint before the eval, so `EVAL_ONLY=1` can re-evaluate without retraining.
+* ACT, Diffusion, and AnyH save their checkpoint before (or independently of) eval, so `EVAL_ONLY=1` can re-evaluate without retraining.
 * LeRobot sim evals run in-process (`--eval.use_async_envs=false`), see [issue 7](#issues-found-and-fixed-during-validation).
+* **AnyH paper numbers (Table 2, Square, N=300, 3-seed mean±std; arXiv 2612.04360 §4.2):** Ours
+  h2=.403±.038, h4=.619±.032, h8=.892±.024, h16=.837±.022, h32=.820±.029; Spec (5 models)
+  h2=.017±.012, h4=.278±.034, h8=.846±.035, h16=.820±.032, h32=.423±.042. Full mode defaults to
+  **N=50** episodes/horizon (set `N_EPISODES=300` for the paper protocol). Training five specialists is not part of
+  the default step (`TRAIN_SPECIALIST=1 SPECIALIST_H=8` trains one fixed-menu baseline). Official code ships only
+  Square (`configs/square.yaml`); project page: https://enderfga.cn/AnyH.
+* **AnyH package path:** upstream `anyh` is not pip-installed. Install/train set `ANYH_ROOT=$RSP_SRC/AnyH` and replace `PYTHONPATH` with that checkout only (do not append ambient `PYTHONPATH`). Helpers [`anyh_paths.py`](../scripts/lib/anyh_paths.py) / `--anyh-root` / `--import-check` make absolute kit script invocations resolve `import anyh` (cwd alone is not on `sys.path[0]`).
+* **AnyH Square render:** kit uses [`scripts/lib/anyh_render_robomimic.py`](../scripts/lib/anyh_render_robomimic.py)
+  (not upstream `render_robomimic.py`) so that (1) `robosuite.macros.ENABLE_NUMBA=False` before NutAssembly
+  offscreen playback — robosuite 1.4.1 notes numba+NutAssembly+offscreen is unsafe; on lcc-4090 the upstream
+  path died mid-dataset with `TypeError: argument of type 'bool' is not iterable` in `merge_assets` /
+  `find_elements` — and (2) a partial `image_84.hdf5` can be resumed instead of truncated. Torch is installed
+  from `$TORCH_CUDA` (`ANYH_TORCH=2.7.1`) when missing; the CUDA smoke
+  ([`anyh_cuda_check.py`](../scripts/lib/anyh_cuda_check.py)) accepts same-major lower-minor SASS (official
+  wheels often ship `sm_86` for Ada `sm_89`) or PTX `compute_*` ≤ capability, then runs a tiny matmul.
+  Torch is not reinstalled when the pinned CUDA build is already present.
+* **AnyH Square eval:** [`anyh_eval_robomimic.py`](../scripts/lib/anyh_eval_robomimic.py) resumes a partial
+  per-horizon JSON (flush after each episode), recreates the robosuite env every `EVAL_ENV_REFRESH` episodes
+  (default 10), and the train script skips complete horizon JSONs, retries a crashed horizon up to
+  `EVAL_RETRIES` times (default 2), and always prints an `AnyH METRIC` line for whatever horizons finished
+  (even if a later horizon fails). Resume a failed multi-horizon run with `EVAL_ONLY=1 CKPT=... EVAL_DIR=...`.
 
 ## Quick run, dual RTX 3090
 
@@ -274,9 +298,11 @@ Each copy writes its own `runs/gpu0/<timestamp>/SUMMARY.md` and `runs/gpu1/<time
 | `ONLY_STEPS="a b"` | run only these steps (steps not listed count as already done, so their dependents still run) |
 | `SKIP_STEPS="a b"` | skip these steps |
 | `SKIP_INSTALL=1` | skip `base_deps` and `*_install` |
-| `EVAL_ONLY=1` (optional `CKPT=<.../pretrained_model>`) | `act_aloha` / `diffusion_pusht`: evaluate the newest saved checkpoint, no training |
+| `EVAL_ONLY=1` (optional `CKPT=<.../pretrained_model>` or `CKPT=/path/epoch_XXXX.pt`) | `act_aloha` / `diffusion_pusht` / `anyh_square`: evaluate the newest saved checkpoint, no training |
+| `EVAL_DIR=...`, `EVAL_RETRIES=2`, `EVAL_ENV_REFRESH=10` | `anyh_square`: reuse an existing eval JSON dir (skip complete horizons), retry crashes, recreate env every N episodes |
 | `LIBERO_SUITES=all` (or a comma list), `LIBERO_EPISODES=10` | `smolvla_libero_eval` + `openpi_pi05_libero_eval`: suites (`all` = spatial, object, goal, 10) and episodes per task; benchmark protocol = `all` + `10` |
 | `MIMIC_STAGE=all\|annotate\|generate\|train\|play` | `isaac_mimic`: run one stage; `play` uses the newest robomimic checkpoint (`CHECKPOINT=` overrides) |
+| `N_EPISODES=300`, `HORIZONS=2,4,8,16,32`, `TRAIN_SPECIALIST=1` | `anyh_square`: paper episode count / horizon list / optional fixed-horizon specialist |
 | `STEP_TIMEOUT=14400` | per-step timeout in seconds (default 0 = none); a timeout is rc 124 |
 | `QUICK=1` | short settings |
 | `SKIP_ISAAC=1`, `ISAAC_PHYSX=0`, `RUN_MIMIC=1` | Isaac steps off / PhysX smoke off / Mimic on |
@@ -287,6 +313,10 @@ Examples:
 ```bash
 EVAL_ONLY=1 QUICK=1 ONLY_STEPS="act_aloha diffusion_pusht" bash scripts/run_wsl_headless.sh
 RUN_MIMIC=1 QUICK=1 MIMIC_STAGE=play ONLY_STEPS=isaac_mimic bash scripts/run_wsl_headless.sh
+# AnyH: resume eval after a mid-horizon crash (skips complete h2/h4/h8/h11 JSONs; finishes h16/h32)
+EVAL_ONLY=1 CKPT="$RSP_HOME/checkpoints/anyh_square-20261208-105725/epoch_0300.pt" \
+  EVAL_DIR="$RSP_HOME/logs/anyh_eval_20261208-105725" \
+  ONLY_STEPS=anyh_square bash scripts/run_wsl_headless.sh
 ```
 
 ### Known risks for the full-length run

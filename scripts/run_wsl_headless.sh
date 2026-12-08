@@ -58,8 +58,13 @@ if [ "$QUICK" = 1 ]; then
   Q_PI=(SUITE=libero_spatial TRIALS=1)
   Q_MS=(TOTAL=500_000 NUM_ENVS=1024)
   Q_MIMIC=(N_GEN=20 GEN_ENVS=10 EPOCHS=20 N_ROLLOUTS=5)
+  # AnyH smoke: tiny train + few episodes at a menu horizon and one off-menu (11).
+  # Quote HORIZONS=... so commas are not array separators (shellcheck SC2054).
+  Q_ANYH=(EPOCHS=2 STEPS_PER_EPOCH=8 BATCH=8 SAVE_EVERY=2 N_EPISODES=2 "HORIZONS=2,8,11")
 else
   Q_ISAAC=(SMOKE_TASKS=Isaac-Reach-Franka); Q_RL=(PLAY=0); Q_ACT=(); Q_DP=(); Q_SMOL=(); Q_PI=(); Q_MS=(); Q_MIMIC=()
+  # Full: paper Square recipe (300 epochs, seed 42). N=50 eps/horizon (paper tables use 300; override with N_EPISODES=300).
+  Q_ANYH=(EPOCHS=300 STEPS_PER_EPOCH=250 BATCH=32 SEED=42 N_EPISODES=50 "HORIZONS=2,4,8,11,16,32")
 fi
 # Stronger LIBERO evals: LIBERO_SUITES / LIBERO_EPISODES override the suite(s) and episodes per task of both evals.
 [ "${LIBERO_SUITES:-}" = all ] && LIBERO_SUITES=libero_spatial,libero_object,libero_goal,libero_10
@@ -86,6 +91,9 @@ add openpi_install install        base_deps        "bash $(q "$D/11_install_open
 add openpi_pi05_libero_eval openpi_eval openpi_install "env $(q "${Q_PI[@]}") bash $(q "$D/eval/openpi_pi05_libero.sh")"
 add maniskill_install install     base_deps        "bash $(q "$D/14_install_maniskill.sh")"
 add maniskill_ppo  maniskill_ppo  maniskill_install "env $(q "${Q_MS[@]}") bash $(q "$D/train/maniskill_ppo.sh")"
+# AnyH (arXiv 2612.04360): one model, eval success across execution horizons on robomimic Square.
+add anyh_install   install        base_deps        "bash $(q "$D/20_install_anyh.sh")"
+add anyh_square    anyh_eval      anyh_install     "env $(q "${Q_ANYH[@]}") bash $(q "$D/train/anyh_square.sh")"
 
 in_list() { local x; for x in $2; do [ "$x" = "$1" ] && return 0; done; return 1; }
 skip_reason() {

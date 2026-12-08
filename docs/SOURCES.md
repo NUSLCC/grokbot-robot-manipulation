@@ -1,7 +1,8 @@
-# Sources (all fetched 2026-10-29)
+# Sources (all fetched 2026-10-29; AnyH 2026-12-07)
 
 | Topic | Source |
 |---|---|
+| AnyH paper, project page, official code, Square config / train / eval | arXiv [2612.04360](https://arxiv.org/abs/2612.04360); https://enderfga.cn/AnyH; https://github.com/Enderfga/AnyH (`6c8be6a3eb0fbab7e5ce68a844ef231d0f6cdb4a`: README.md, requirements.txt, configs/square.yaml, scripts/{train,eval_robomimic,render_robomimic,convert_robomimic}.py, docs/training.md). Table 2 numbers from the arXiv abstract/HTML (§4.2). |
 | openpi install, VRAM table, LoRA configs, PyTorch notes, troubleshooting | https://github.com/Physical-Intelligence/openpi (README.md, pyproject.toml, src/openpi/training/config.py, scripts/serve_policy.py, docs/docker.md) |
 | openpi LIBERO eval + results | https://github.com/Physical-Intelligence/openpi/tree/main/examples/libero |
 | OpenVLA-OFT requirements, setup, LIBERO eval/fine-tune VRAM | https://github.com/moojink/openvla-oft (README.md, SETUP.md, LIBERO.md, pyproject.toml) |

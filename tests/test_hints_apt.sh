@@ -101,12 +101,13 @@ while read -r name kind dep; do
     lerobot_train|lerobot_eval) want=lerobot_install ;;
     openpi_eval) want=openpi_install ;;
     maniskill_ppo) want=maniskill_install ;;
+    anyh_eval) want=anyh_install ;;
     isaac_rl) want=isaac_validate ;;
     *) continue ;;
   esac
   check "dependency declared: $name" "$dep" "$want"
 done < <(grep -E '^add [a-z0-9_]+ ' "$K/scripts/run_wsl_headless.sh" | awk '{print $2, $3, $4}')
-check "steps parsed"                "$(grep -cE '^add [a-z0-9_]+ +(lerobot_|openpi_eval|maniskill_ppo|isaac_rl)' "$K/scripts/run_wsl_headless.sh")" 6
+check "steps parsed"                "$(grep -cE '^add [a-z0-9_]+ +(lerobot_|openpi_eval|maniskill_ppo|isaac_rl|anyh_eval)' "$K/scripts/run_wsl_headless.sh")" 7
 
 echo; [ "$nfail" = 0 ] && echo "ALL PASS" || echo "$nfail FAILED"
 exit "$nfail"

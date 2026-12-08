@@ -7,7 +7,7 @@ _last() { grep -aoE "$2" "$1" 2>/dev/null | tail -n1 || true; }
 _num()  { grep -aoE '[-+]?[0-9]+(\.[0-9]+)?([eE][-+]?[0-9]+)?' <<<"$1" | tail -n1 || true; }
 
 # extract_metric KIND LOG -> one short string ("n/a" if nothing found)
-#   KIND: syscheck | isaac_validate | isaac_rl | isaac_mimic | lerobot_train | lerobot_eval | openpi_eval | maniskill_ppo | install
+#   KIND: syscheck | isaac_validate | isaac_rl | isaac_mimic | lerobot_train | lerobot_eval | openpi_eval | maniskill_ppo | anyh_eval | install
 extract_metric() {
   local kind="$1" log="$2" m="" a b
   [ -s "$log" ] || { echo "n/a"; return 0; }
@@ -50,6 +50,10 @@ extract_metric() {
       a="$(_num "$(_last "$log" 'eval_success_once_mean=(tensor\()?[0-9.]+')")"; [ -n "$a" ] && m="eval success_once $a"
       b="$(_num "$(_last "$log" 'eval_return_mean=(tensor\()?[-0-9.]+')")"; [ -n "$b" ] && m="${m:+$m, }return $b"
       grep -aq "rendering disabled" "$log" && m="${m:-ran} (no-render fallback)" ;;
+    anyh_eval)
+      # train/anyh_square.sh prints: AnyH METRIC square seed=42 epochs=300 commit=...: h2=..%[..] ... (n=50 eps)
+      a="$(_last "$log" 'AnyH METRIC .+')"
+      if [ -n "$a" ]; then m="${a#AnyH METRIC }"; fi ;;
     install)
       grep -aqE '\[ OK \].*(ready|env:|installed)' "$log" && m="installed" ;;
   esac
@@ -136,8 +140,18 @@ failure_hint() {
     echo "OpenGL/EGL problem: try MUJOCO_GL=osmesa (sudo apt install libosmesa6) - TROUBLESHOOTING.md"
   elif _hint_has 'Isaac Lab not (found|detected)'; then
     echo "Isaac Lab not found: export ISAACLAB_PATH=/path/to/IsaacLab (or SKIP_ISAAC=1)"
-  elif _hint_has 'Run scripts/1[0-9]_install'; then
-    echo "framework not installed: run its scripts/1x_install_*.sh step first"
+  elif _hint_has 'argument of type .bool. is not iterable' && _hint_has 'merge_assets|find_elements'; then
+    echo "robosuite NutAssembly render hit the numba/offscreen bug (bool tag in merge_assets): git pull the kit (anyh_render_robomimic.py disables numba and resumes partial image_84.hdf5) and rerun ONLY_STEPS=anyh_install"
+  elif _hint_has "No module named 'anyh'|No module named \"anyh\""; then
+    echo "AnyH package not on sys.path (not pip-installed): git pull so install/train set ANYH_ROOT=\$RSP_SRC/AnyH and sanitized PYTHONPATH, then rerun ONLY_STEPS=anyh_install"
+  elif _hint_has 'Segmentation fault|core dumped' && _hint_has 'anyh_eval|eval_robomimic|anyh_square'; then
+    echo "AnyH eval native crash (MuJoCo/EGL): git pull for resume/retry/env-refresh eval, then EVAL_ONLY=1 CKPT=<epoch_*.pt> EVAL_DIR=<anyh_eval_*> ONLY_STEPS=anyh_square bash scripts/run_wsl_headless.sh (complete horizon JSONs are skipped)"
+  elif _hint_has 'AnyH Square eval incomplete'; then
+    echo "AnyH eval incomplete: resume with EVAL_ONLY=1 CKPT=<epoch_*.pt> EVAL_DIR=<logs/anyh_eval_*> ONLY_STEPS=anyh_square (skips finished horizons; retries crashed ones)"
+  elif _hint_has 'this torch build has no kernels compatible with sm_'; then
+    echo "AnyH torch wheel has no compatible kernels for this GPU (needs same-major SASS or PTX <= capability): git pull and rerun scripts/20_install_anyh.sh (TORCH_CUDA=$TORCH_CUDA)"
+  elif _hint_has 'Run scripts/(1[0-9]|20)_install'; then
+    echo "framework not installed: run its scripts/NN_install_*.sh step first"
   elif [ "$rc" = 124 ]; then
     echo "timed out (STEP_TIMEOUT); first runs download models/datasets and compile shaders - rerun or raise the timeout"
   else

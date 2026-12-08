@@ -16,6 +16,7 @@ VRAM figures come from each project's own README or docs, and apply to a 24 GB c
 | PPO (state / RGB) | ManiSkill3 | — | **Fits.** README says its RGB-PPO settings use < 15 GB. | ManiSkill3 tasks |
 | RL (rsl_rl / skrl / sb3) | **Isaac Lab 3.0** (existing) | — | **Fits.** VRAM scales with `num_envs` and cameras. Isaac Sim minimum is 16 GB VRAM. | Isaac-Lift/Reach/Open-Drawer-Franka, KukaAllegro lift/reorient, … |
 | Mimic + robomimic BC | **Isaac Lab 3.0** (existing) | — | **Fits** (state-based BC-RNN is small; unverified figure). | Franka Stack-Cube (+ visuomotor), GR1T2, G1 |
+| **AnyH** (A2A backbone) | AnyH / robomimic+MuJoCo | small (single-pass ResNet-18 dual-cam) | **Fits** on one 24 GB GPU (paper + README: single-GPU training). Kit default batch 32. | robomimic Square (official config); Lift/Can/Transport documented upstream but not shipped as configs |
 
 What this means in practice: on a 24 GB card you can **evaluate** every released checkpoint above, **LoRA-fine-tune π0 / π0-FAST**
 (openpi), **fully fine-tune SmolVLA**, train **ACT and Diffusion Policy** from scratch, and run **ManiSkill and Isaac Lab RL**.

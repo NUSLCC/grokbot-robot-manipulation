@@ -9,8 +9,8 @@ export PATH="$T/fake-bin:$PATH" FAKE_GPU_USED=4321
 mkdir -p "$TMP/eval_smolvla_libero_x"; echo '{"overall":{"pc_success":85.0}}' > "$TMP/eval_smolvla_libero_x/eval_info.json"
 nfail=0
 # Guard: the dry run replays tests/fixtures/<step>.log; a missing fixture silently turns every metric into n/a.
-for f in act_aloha base_deps diffusion_pusht isaac_mimic isaac_physx_smoke isaac_rl_franka isaac_validate lerobot_install \
-         maniskill_install maniskill_ppo openpi_install openpi_pi05_libero_eval smolvla_libero_eval system_check; do
+for f in act_aloha anyh_install anyh_square base_deps diffusion_pusht isaac_mimic isaac_physx_smoke isaac_rl_franka isaac_validate \
+         lerobot_install maniskill_install maniskill_ppo openpi_install openpi_pi05_libero_eval smolvla_libero_eval system_check; do
   if [ ! -s "$T/fixtures/$f.log" ]; then echo "FAIL - fixture missing: tests/fixtures/$f.log (is it git-ignored?)"; nfail=$((nfail+1)); fi
 done
 check() { if [ "$2" = "$3" ]; then echo "ok   - $1"; else echo "FAIL - $1: expected '$3', got '$2'"; nfail=$((nfail+1)); fi; }
@@ -32,11 +32,12 @@ check "openpi eval SKIP (dependency)" "$(row openpi_pi05_libero_eval)" SKIP
 check "maniskill_ppo SKIP via rc 77"  "$(row maniskill_ppo)" SKIP
 check "isaac_mimic optional SKIP"     "$(row isaac_mimic)" SKIP
 check "isaac_rl metric"               "$(met isaac_rl_franka)" "mean reward 0.57, iter 30"
+check "anyh_square metric"            "$(met anyh_square)" "square seed=42 epochs=2 commit=6c8be6a3eb0f: h2=50.0%[9.5-90.5] h8=100.0%[34.2-100.0] h11=50.0%[9.5-90.5] (n=2 eps)"
 check "peak GPU from sampler"         "$(grep -E '^\| system_check \|' "$S" | awk -F'|' '{gsub(/ /,"",$5); print $5}')" 4321
 check "Blackwell hint"                "$(grep -c 'no Blackwell (sm_120) kernels' "$S")" 1
 check "RAM hint for rc 137"           "$(grep -c 'killed for RAM' "$S")" 1
 check "console table printed"         "$(grep -c '^STEP  ' "$TMP/out.txt")" 1
-check "per-step logs written"         "$(find "$RUNS_DIR" -name '*.log' | grep -c .)" 13
+check "per-step logs written"         "$(find "$RUNS_DIR" -name '*.log' | grep -c .)" 15
 
 # All-pass run with SKIP_ISAAC=1 and maniskill no-render fixture
 rm -rf "$RUNS_DIR"
@@ -72,6 +73,7 @@ for st in act_aloha diffusion_pusht smolvla_libero_eval; do
 done
 check "native: openpi eval SKIP"          "$(met openpi_pi05_libero_eval)" "needs openpi_install (SKIPPED)"
 check "native: maniskill_ppo SKIP"        "$(met maniskill_ppo)" "needs maniskill_install (SKIPPED)"
+check "native: anyh_square SKIP"          "$(met anyh_square)" "needs anyh_install (SKIPPED)"
 check "native: isaac_rl SKIP"             "$(met isaac_rl_franka)" "needs isaac_validate (FAILED)"
 check "native: Newton mismatch hint"     "$(hint isaac_validate)" \
   "Newton version mismatch with Isaac Lab; see the Newton/Warp pins row in the step log for the fix command (rc=1)"
@@ -147,6 +149,64 @@ else grep -v '^ok' "$TMP/libs.txt"; echo "FAIL - tests/test_libero_strength.sh";
 
 if bash "$T/test_docs_links.sh" > "$TMP/docs.txt" 2>&1; then echo "ok   - tests/test_docs_links.sh ($(grep -c '^ok' "$TMP/docs.txt") checks)"
 else grep -v '^ok' "$TMP/docs.txt"; echo "FAIL - tests/test_docs_links.sh"; nfail=$((nfail+1)); fi
+
+# anyh_report.py: Wilson CI + METRIC line from upstream-shaped eval JSON
+mkdir -p "$TMP/anyhjs"
+python3 -c 'import json,sys; p=sys.argv[1]; json.dump({"ckpt":"x.pt","controller":"fixed","h":8,"latency":0,"success_rate":0.9,"episodes":[{"episode":i,"success":i<9} for i in range(10)]}, open(p,"w"))' "$TMP/anyhjs/h8.json"
+out="$(python3 "$K/scripts/lib/anyh_report.py" --task square --seed 42 --epochs 300 --commit 6c8be6a3eb0f --eval-json "$TMP/anyhjs/h8.json")"
+check "anyh_report success line" "$(grep -c 'AnyH h=8 success=0.900 n=10 successes=9' <<<"$out")" 1
+check "anyh_report METRIC line"  "$(grep -cE 'AnyH METRIC square seed=42 epochs=300 commit=6c8be6a3eb0f: h8=90\.0%\[[0-9.]+-[0-9.]+\] \(n=10 eps\)' <<<"$out")" 1
+# Partial multi-horizon report: skip missing paths; mark incomplete JSON with *
+python3 -c 'import json,sys; p=sys.argv[1]; json.dump({"ckpt":"x.pt","controller":"fixed","h":16,"latency":0,"success_rate":0.68,"partial":True,"episodes":[{"episode":i,"success":i%2==0} for i in range(28)]}, open(p,"w"))' "$TMP/anyhjs/h16_partial.json"
+out="$(python3 "$K/scripts/lib/anyh_report.py" --task square --seed 42 --epochs 300 --commit 6c8be6a3eb0f --skip-missing \
+  --eval-json "$TMP/anyhjs/h8.json" "$TMP/anyhjs/missing.json" "$TMP/anyhjs/h16_partial.json")"
+check "anyh_report skip-missing" "$(grep -c 'missing eval json' <<<"$out")" 1
+check "anyh_report partial marker" "$(grep -c 'h=16 success=.* partial' <<<"$out")" 1
+check "anyh_report partial METRIC *" "$(grep -cE 'h16=.*%\[[0-9.]+-[0-9.]+\]\*' <<<"$out")" 1
+# Eval JSON resume helper: complete vs incomplete counts
+python3 -c 'import json,sys; json.dump({"episodes":[{"episode":i,"success":True} for i in range(50)],"h":2}, open(sys.argv[1],"w"))' "$TMP/anyhjs/h2_full.json"
+check "eval json complete=50" "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["episodes"]))' "$TMP/anyhjs/h2_full.json")" 50
+check "eval json partial=28" "$(python3 -c 'import json,sys; d=json.load(open(sys.argv[1])); print(len(d["episodes"]))' "$TMP/anyhjs/h16_partial.json")" 28
+# anyh_cuda_check.py: Ada sm_89 accepts sm_86 SASS (official wheels omit exact sm_89)
+if python3 "$K/scripts/lib/anyh_cuda_check.py" > "$TMP/anyh_cuda.txt" 2>&1; then
+  check "anyh_cuda_check self-test" "$(grep -c '^FAIL:' "$TMP/anyh_cuda.txt")" 0
+else
+  echo "FAIL - anyh_cuda_check.py self-test"; nfail=$((nfail+1))
+fi
+
+# Fake upstream layout: helpers must resolve anyh/ without pip install (the GPU failure mode).
+# Absolute helper paths put scripts/lib on sys.path[0] — cwd alone is not enough.
+FAKE="$TMP/fake_AnyH"
+mkdir -p "$FAKE/anyh" "$FAKE/scripts"
+printf '# fake AnyH package\n' > "$FAKE/anyh/__init__.py"
+printf 'MARKER = "fake-robomimic-compat"\n' > "$FAKE/anyh/robomimic_compat.py"
+printf 'import anyh.robomimic_compat as c\nassert c.MARKER == "fake-robomimic-compat"\nprint("fake-eval-ok")\n' \
+  > "$FAKE/scripts/eval_robomimic.py"
+# Sanitized PYTHONPATH: only the fake checkout (no ambient leak).
+unset PYTHONPATH || true
+out="$(PYTHONPATH=/usr/local/lib/python3.8/dist-packages ANYH_ROOT="$FAKE" \
+  python3 "$K/scripts/lib/anyh_paths.py" 2>&1)" && true
+check "anyh_paths finds fake root" "$(grep -c "anyh_root $FAKE" <<<"$out")" 1
+check "anyh_paths imports fake anyh" "$(grep -c 'import ok' <<<"$out")" 1
+# Absolute path to render helper + --import-check (reproduces install's render invocation).
+out="$(python3 "$K/scripts/lib/anyh_render_robomimic.py" --import-check --anyh-root "$FAKE" 2>&1)" && true
+check "anyh_render import-check" "$(grep -c 'anyh_render: import-check ok' <<<"$out")" 1
+check "anyh_render prints ANYH_ROOT" "$(grep -c "anyh_render: ANYH_ROOT=$FAKE" <<<"$out")" 1
+# Without ANYH_ROOT / --anyh-root and with cwd outside the fake tree, must fail clearly.
+out="$(cd "$TMP" && env -u ANYH_ROOT -u RSP_ANYH_SRC -u PYTHONPATH \
+  python3 "$K/scripts/lib/anyh_render_robomimic.py" --import-check 2>&1)" && rc=$? || rc=$?
+check "anyh_render fails without root" "$rc" 1
+check "anyh_render missing-root hint" "$(grep -cE 'ANYH_ROOT|Cannot locate' <<<"$out")" 1
+# Eval wrapper --import-check (no robosuite) + real script path fallback.
+out="$(python3 "$K/scripts/lib/anyh_eval_robomimic.py" --import-check --anyh-root "$FAKE" 2>&1)" && true
+check "anyh_eval import-check" "$(grep -c 'anyh_eval: import-check ok' <<<"$out")" 1
+# Train-style: PYTHONPATH replaced (not appended) — fake anyh wins over a junk prefix path.
+out="$(cd "$FAKE" && PYTHONPATH="$FAKE" python3 -c 'import anyh.robomimic_compat as c; print(c.MARKER)' 2>&1)" && true
+check "train-style PYTHONPATH=SRC only" "$out" "fake-robomimic-compat"
+# Mimic install verify: absolute render path with ANYH_ROOT env (no --anyh-root flag).
+out="$(cd /tmp && ANYH_ROOT="$FAKE" PYTHONPATH="$FAKE" \
+  python3 "$K/scripts/lib/anyh_render_robomimic.py" --import-check 2>&1)" && true
+check "anyh_render via ANYH_ROOT env" "$(grep -c 'anyh_render: import-check ok' <<<"$out")" 1
 
 echo; [ "$nfail" = 0 ] && echo "ALL PASS" || echo "$nfail FAILED"
 exit "$nfail"

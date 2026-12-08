@@ -63,7 +63,28 @@ jobs:
           shellcheck -S warning $(find scripts tests -type f -name '*.sh' -print) tests/fake-bin/nvidia-smi
 
       - name: Python helpers compile
-        run: python3 -m py_compile scripts/lib/maniskill_probe.py scripts/lib/maniskill_ppo_norender.py
+        run: |
+          python3 -m py_compile scripts/lib/maniskill_probe.py scripts/lib/maniskill_ppo_norender.py \
+            scripts/lib/anyh_report.py scripts/lib/anyh_render_robomimic.py scripts/lib/anyh_eval_robomimic.py \
+            scripts/lib/anyh_cuda_check.py scripts/lib/anyh_paths.py
+          python3 scripts/lib/anyh_cuda_check.py
+
+      - name: AnyH helper import-check (fake upstream layout)
+        run: |
+          # Reproduces ModuleNotFoundError: No module named 'anyh' when helpers are invoked by
+          # absolute path (sys.path[0] = scripts/lib) without ANYH_ROOT / sanitized PYTHONPATH.
+          FAKE="$(mktemp -d)/AnyH"
+          mkdir -p "$FAKE/anyh"
+          printf '# fake\n' > "$FAKE/anyh/__init__.py"
+          printf 'MARKER = 1\n' > "$FAKE/anyh/robomimic_compat.py"
+          python3 scripts/lib/anyh_render_robomimic.py --import-check --anyh-root "$FAKE"
+          python3 scripts/lib/anyh_eval_robomimic.py --import-check --anyh-root "$FAKE"
+          ANYH_ROOT="$FAKE" PYTHONPATH="$FAKE" python3 scripts/lib/anyh_paths.py
+          # Must fail without a root (guards against silent cwd reliance).
+          if cd /tmp && env -u ANYH_ROOT -u RSP_ANYH_SRC -u PYTHONPATH \
+              python3 "$GITHUB_WORKSPACE/scripts/lib/anyh_render_robomimic.py" --import-check; then
+            echo "expected import-check to fail without ANYH_ROOT"; exit 1
+          fi
 
       - name: WSL / OS / GPU-profile detection tests
         run: bash tests/test_wsl_detect.sh

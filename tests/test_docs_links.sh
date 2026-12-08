@@ -26,12 +26,12 @@ roots = {"index.md": "README.md", "TROUBLESHOOTING.md": "TROUBLESHOOTING.md"}
 miss = [x for x in nav if not os.path.exists(os.path.join(k, roots.get(x, "docs/" + x)))]
 ok("mkdocs.yml nav (%d pages) exists" % len(nav)) if nav and not miss else fail("mkdocs nav missing: %s" % miss)
 v = open(os.path.join(k, "docs/VALIDATION.md"), encoding="utf-8").read()
-for h in ["## The runner", "## The 14 steps", "## Quick run, dual RTX 3090", "## Full-length run, dual RTX 3090",
+for h in ["## The runner", "## The 16 steps", "## Quick run, dual RTX 3090", "## Full-length run, dual RTX 3090",
           "## Issues found and fixed during validation", "## How to run", "## Machine profiles", "## Docs site"]:
     ok("VALIDATION.md has '%s'" % h) if ("\n" + h + "\n") in v else fail("VALIDATION.md lacks '%s'" % h)
 steps = re.findall(r'^add (\w+) ', open(os.path.join(k, "scripts/run_wsl_headless.sh")).read(), re.M)
 miss = [s for s in steps if "`%s`" % s not in v]
-ok("VALIDATION.md documents all %d runner steps" % len(steps)) if len(steps) == 14 and not miss else fail("steps %d, undocumented %s" % (len(steps), miss))
+ok("VALIDATION.md documents all %d runner steps" % len(steps)) if len(steps) == 16 and not miss else fail("steps %d, undocumented %s" % (len(steps), miss))
 ok("README links docs/VALIDATION.md") if "](docs/VALIDATION.md)" in open(os.path.join(k, "README.md")).read() else fail("README lacks VALIDATION link")
 print(); print("ALL PASS" if not bad else "%d FAILED" % bad); sys.exit(bad)
 PY
