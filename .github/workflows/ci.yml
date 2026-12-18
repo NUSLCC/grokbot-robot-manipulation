@@ -110,6 +110,9 @@ jobs:
       - name: Headless runner control flow (dry run, simulated failures/skips)
         run: bash tests/test_runner_dryrun.sh
 
+      - name: Isaac Lab RL play bounding (fake Isaac Lab CLI)
+        run: bash tests/test_isaac_rl_play.sh
+
       - name: Base deps on Ubuntu 24.04 (apt names, uv, Miniforge) in simulated WSL mode
         env:
           RSP_FORCE_WSL: "1"

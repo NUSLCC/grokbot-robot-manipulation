@@ -88,6 +88,9 @@ WSL2 (Windows 11, Ubuntu 24.04) - see docs/WSL2.md
   - Fix: Plug in the charger, set Windows power mode to "Best performance", and keep the laptop cool. Sustained clocks on a laptop GPU are lower than on a desktop card.
 - Isaac Lab 3.0: "unrecognized arguments: --headless"
   - Fix: Isaac Lab 3.0 removed --headless. Use `--viz none` (the kit passes ISAACLAB_HEADLESS_FLAGS="--viz none --livestream 0").
+- Isaac Lab RL play hangs forever after training (KukaAllegro / Franka with `PLAY=1`)
+  - Cause: Isaac Lab 3.0 `isaaclab play` runs `while …` until Ctrl+C unless `--video` is set. Headless kit flags use `--viz none`, which is incompatible with `--video`.
+  - Fix: `scripts/train/isaaclab_rl_franka.sh` bounds play with `PLAY_TIMEOUT=180` (default). Override with `PLAY_TIMEOUT=300` or `PLAY_TIMEOUT=0` (unbounded). For a clip-bounded native exit: `VIDEO=1 VIDEO_LENGTH=200` (drops `--viz none` for play only).
 
 ## LeRobot: `lerobot-train: error: unrecognized arguments: --eval_freq=...`
 LeRobot renamed flags between releases: `--eval_freq` became `--env_eval_freq` in v0.6.0, and on `main` after v0.6.1

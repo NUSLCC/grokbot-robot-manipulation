@@ -32,7 +32,7 @@ check "openpi eval SKIP (dependency)" "$(row openpi_pi05_libero_eval)" SKIP
 check "maniskill_ppo SKIP via rc 77"  "$(row maniskill_ppo)" SKIP
 check "isaac_mimic optional SKIP"     "$(row isaac_mimic)" SKIP
 check "isaac_rl metric"               "$(met isaac_rl_franka)" "mean reward 0.57, iter 30, steps/s 51234"
-check "isaac_hand metric"             "$(met isaac_rl_kukaallegro)" "mean reward 0.38, iter 29, steps/s 45678, cons succ 4, ckpt 20261105-120000"
+check "isaac_hand metric"             "$(met isaac_rl_kukaallegro)" "mean reward 0.38, iter 29, steps/s 45678, cons succ 4, ckpt 20261105-120000, play bounded"
 check "anyh_square metric"            "$(met anyh_square)" "square seed=42 epochs=2 commit=6c8be6a3eb0f: h2=50.0%[9.5-90.5] h8=100.0%[34.2-100.0] h11=50.0%[9.5-90.5] (n=2 eps)"
 check "peak GPU from sampler"         "$(grep -E '^\| system_check \|' "$S" | awk -F'|' '{gsub(/ /,"",$5); print $5}')" 4321
 check "Blackwell hint"                "$(grep -c 'no Blackwell (sm_120) kernels' "$S")" 1
@@ -144,6 +144,9 @@ else grep -v '^ok' "$TMP/sims.txt"; echo "FAIL - tests/test_lerobot_sims.sh"; nf
 
 if bash "$T/test_isaac_mimic.sh" > "$TMP/mimic.txt" 2>&1; then echo "ok   - tests/test_isaac_mimic.sh ($(grep -c '^ok' "$TMP/mimic.txt") checks)"
 else grep -v '^ok' "$TMP/mimic.txt"; echo "FAIL - tests/test_isaac_mimic.sh"; nfail=$((nfail+1)); fi
+
+if bash "$T/test_isaac_rl_play.sh" > "$TMP/rlplay.txt" 2>&1; then echo "ok   - tests/test_isaac_rl_play.sh ($(grep -c '^ok' "$TMP/rlplay.txt") checks)"
+else grep -v '^ok' "$TMP/rlplay.txt"; echo "FAIL - tests/test_isaac_rl_play.sh"; nfail=$((nfail+1)); fi
 
 if bash "$T/test_libero_strength.sh" > "$TMP/libs.txt" 2>&1; then echo "ok   - tests/test_libero_strength.sh ($(grep -c '^ok' "$TMP/libs.txt") checks)"
 else grep -v '^ok' "$TMP/libs.txt"; echo "FAIL - tests/test_libero_strength.sh"; nfail=$((nfail+1)); fi
