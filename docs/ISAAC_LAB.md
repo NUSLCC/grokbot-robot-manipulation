@@ -57,7 +57,10 @@ Always confirm on your machine with `bash scripts/lib/isaaclab_run.sh cli list_e
 
 ### A. RL on manipulation tasks (fits on a 24 GB 3090-class GPU)
 `TASK=Isaac-Lift-Franka NUM_ENVS=1024 bash scripts/train/isaaclab_rl_franka.sh` trains with rsl_rl and then plays the policy.
-Other options: `RL_LIB=skrl|sb3|rl_games` (only if that extra is installed in your env), `PHYSICS=isaacsim_physx`, `VIDEO=1`.
+Other options: `RL_LIB=skrl|sb3|rl_games` (only if that extra is installed in your env), `PHYSICS=isaacsim_physx`,
+`PLAY=0` (skip play), `PLAY_TIMEOUT=180` (default bound so headless play exits; Isaac Lab 3.0 `play` is otherwise
+unbounded without `--video`), `VIDEO=1` / `VIDEO_LENGTH=200` (record a clip and exit after that many steps; drops
+`--viz none` for the play invocation only, because `--video` needs a visualizer).
 Upstream equivalents: `uv run isaaclab train --rl_library rsl_rl --task … [physics=…]` and `isaaclab play …`.
 
 ### B. Imitation learning with Isaac Lab Mimic (data multiplication + robomimic BC)

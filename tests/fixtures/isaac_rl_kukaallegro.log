@@ -3,3 +3,5 @@
                        Mean reward: 0.38
 [ OK ] Checkpoints: /home/lcc/IsaacLab/logs/rsl_rl/Isaac-Reorient-KukaAllegro/20261105-120000
 Consecutive successes: 4
+[INFO] Policy playback is running, press Ctrl+C to exit...
+[ OK ] Play: stopped after PLAY_TIMEOUT=180s (Isaac Lab play has no step limit without --video)

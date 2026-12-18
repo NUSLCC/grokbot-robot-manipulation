@@ -33,6 +33,9 @@ extract_metric() {
         p="${e#Checkpoints: }"; base="${p%/}"; base="${base##*/}"
         [ -n "$base" ] && m="${m:+$m, }ckpt $base"
       fi
+      # Play status from isaaclab_rl_franka.sh (bounded timeout or clean finish)
+      if grep -aq 'Play: stopped after PLAY_TIMEOUT' "$log"; then m="${m:+$m, }play bounded"
+      elif grep -aq 'Play: finished' "$log"; then m="${m:+$m, }play ok"; fi
       ;;
     isaac_mimic)
       # Isaac Lab release/3.0.0 scripts/imitation_learning/robomimic/play.py prints
